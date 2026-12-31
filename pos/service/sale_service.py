@@ -151,8 +151,11 @@ class SaleService:
                 - dept_main_group_id: Department main group ID
                 - dept_sub_group_id: Department sub group ID
         """
-        # Calculate total price
-        total_price = float(quantity) * float(unit_price)
+        # Calculate total price; fractional quantities must not leave sub-cent totals
+        total_price = VatService.round_by_currency(
+            Decimal(str(quantity)) * Decimal(str(unit_price)),
+            VatService.get_currency_decimal_places(currency_sign, product_data),
+        )
         
         # Get VAT rate
         vat_rate = SaleService.get_vat_rate_for_product(product, product_data)

@@ -112,7 +112,7 @@ class NumPad(QWidget):
             ['4', '5', '6'],
             ['1', '2', '3'],
             ['Clear', '0', 'Backspace'],
-            ['Enter']
+            ['.', 'Enter']
         ]
         
         # Create the buttons
@@ -178,7 +178,7 @@ class NumPad(QWidget):
         # Available height for button grid
         button_grid_height = available_height - self.text_display_height - self.dynamic_spacing
         
-        # Number of rows (5 rows: 3 number rows + 1 row with Clear/0/Backspace + 1 Enter row)
+        # Number of rows (5 rows: 3 number rows + 1 row with Clear/0/Backspace + 1 decimal point/Enter row)
         num_rows = 5
         
         # Number of columns (3 columns for most rows)
@@ -335,6 +335,11 @@ class NumPad(QWidget):
             if key.isdigit():
                 self._on_button_clicked(key)
                 return True
+
+            # Decimal separator
+            elif key and key in '.,':
+                self._on_button_clicked('.')
+                return True
                 
             # Enter key
             elif key_code in (Qt.Key_Return, Qt.Key_Enter):
@@ -368,6 +373,12 @@ class NumPad(QWidget):
         
         if key.isdigit():
             self._on_button_clicked(key)
+            event.accept()
+            return
+
+        # Decimal separator
+        if key and key in '.,':
+            self._on_button_clicked('.')
             event.accept()
             return
             
@@ -459,9 +470,9 @@ class NumPad(QWidget):
                 # Connect the button's signal to our internal handler
                 button.key_button_clicked_signal.connect(self._on_button_clicked)
                 
-                # Special case for Enter button - make it span across multiple columns
+                # Enter shares the last row with the decimal point and spans the other columns
                 if key == 'Enter':
-                    self.button_layout.addWidget(button, row_idx, 0, 1, 3)
+                    self.button_layout.addWidget(button, row_idx, 1, 1, 2)
                 else:
                     self.button_layout.addWidget(button, row_idx, col_idx)
 
@@ -485,7 +496,7 @@ class NumPad(QWidget):
         min_height = self.button_height
         max_height = self.button_height
 
-        if key.isdigit():
+        if key.isdigit() or key == '.':
             font_size = self.number_font_size
             font_weight = "bold"
             base_color = base_bg.lighter(130)
@@ -514,7 +525,7 @@ class NumPad(QWidget):
             hover_color = base_bg.lighter(185)
             pressed_color = base_bg
             border_color = base_bg.darker(120)
-            min_width = self.button_width * 3 + (self.button_spacing * 2)
+            min_width = self.button_width * 2 + self.button_spacing
             max_width = None  # allow the layout to stretch the button across the row
         else:
             # Default fallback styling
@@ -565,7 +576,12 @@ class NumPad(QWidget):
             # Emit the signal with the original text
             self.numpad_signal.emit(text_to_process)
         else:
-            # For digits and other keys, add to current text
+            # For digits and the decimal point, add to current text
+            if key == '.':
+                if '.' in self.current_text:
+                    return  # only one decimal point
+                if not self.current_text:
+                    self.current_text = "0"
             self.current_text += key
             self.text_display.setText(self.current_text)
         

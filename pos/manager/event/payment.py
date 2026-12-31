@@ -27,6 +27,7 @@ from pos.service.payment_service import PaymentService
 
 
 
+from core.decimals import parse_numpad_amount
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -453,6 +454,10 @@ class PaymentEvent:
         if not self.document_data or not self.document_data.get("head"):
             logger.debug("[PAYMENT] No active document for change calculation")
             return False
+
+        if self._is_paid_but_not_stored():
+            # Change was already recorded: only storing the sale is pending
+            return self._check_and_complete_document()
         
         try:
             # Use PaymentService to record change
@@ -481,8 +486,8 @@ class PaymentEvent:
 
         Only returns a value when the button does NOT have a digit-encoded amount
         in its name (i.e. the button is a generic CASH/CREDIT button, not e.g.
-        CASH2000).  The numpad value is divided by 10^decimal_places to convert
-        from minor units to the currency's major unit.
+        CASH2000).  Digits only are minor units ("1050" = 10.50); a value typed
+        with a decimal point is already in the major unit ("10.50").
 
         The numpad is cleared after reading regardless of whether a valid amount
         was found.
@@ -525,12 +530,6 @@ class PaymentEvent:
             if not numpad_text or not numpad_text.strip():
                 return None
 
-            try:
-                raw_value = int(numpad_text)
-            except ValueError:
-                numpad.set_text("")
-                return None
-
             # Clear numpad after reading
             numpad.set_text("")
 
@@ -546,10 +545,11 @@ class PaymentEvent:
             except Exception:
                 pass
 
-            divisor = 10 ** decimal_places
-            from decimal import Decimal
-            amount = Decimal(str(raw_value)) / Decimal(str(divisor))
-            logger.debug("[PAYMENT] Numpad payment amount: %s (raw=%s / %s)", amount, raw_value, divisor)
+            try:
+                amount = parse_numpad_amount(numpad_text, decimal_places)
+            except ValueError:
+                return None
+            logger.debug("[PAYMENT] Numpad payment amount: %s (typed %s)", amount, numpad_text)
             return amount
 
         except Exception as e:
@@ -571,6 +571,10 @@ class PaymentEvent:
         if not self.document_data or not self.document_data.get("head"):
             logger.debug("[PAYMENT] No active document")
             return False
+
+        if self._is_paid_but_not_stored():
+            logger.info("[PAYMENT] Document already paid, retrying to store it")
+            return self._check_and_complete_document()
         
         try:
             # Get button name if button is provided
@@ -606,6 +610,8 @@ class PaymentEvent:
                         )
                     except Exception:
                         pass
+                elif PaymentService.remaining_balance(self.document_data) > 0:
+                    self._warn_operator("Pagamento NÃO registrado", "Tente novamente.")
                 return False
             
             # Update UI controls
@@ -684,6 +690,22 @@ class PaymentEvent:
         except Exception as e:
             logger.error("[PAYMENT] Error updating UI: %s", e)
     
+    def _warn_operator(self, title, message):
+        """Show a blocking error dialog; never raises."""
+        try:
+            from user_interface.form.message_form import MessageForm
+
+            MessageForm.show_error(self.interface.window, title, message)
+        except Exception as e:
+            logger.error("[PAYMENT] Could not show warning '%s': %s", title, e)
+
+    def _is_paid_but_not_stored(self) -> bool:
+        """True when the open document is fully paid, i.e. storing it failed earlier."""
+        if not self.document_data or not self.document_data.get("payments"):
+            return False
+        head = _unwrap_head(self.document_data["head"])
+        return not head.is_closed and PaymentService.is_document_complete(self.document_data)
+
     def _check_and_complete_document(self):
         """
         Check if document is fully paid and complete it if so.
@@ -701,17 +723,29 @@ class PaymentEvent:
 
             return_to_payment_screen = self.current_form_type == FormName.PAYMENT
             
-            # Mark document as complete
-            if not PaymentService.mark_document_complete(self.document_data):
-                logger.error("[PAYMENT] Failed to mark document as complete")
+            # Store the sale first: until it is safely in the database the document must
+            # stay open, with no closure totals, receipt or drawer kick.
+            if not PaymentService.copy_temp_to_permanent(
+                self.document_data,
+                cashier_id=getattr(self.cashier_data, "id", None),
+            ):
+                self._warn_operator(
+                    "Venda NÃO gravada",
+                    "Não cobre de novo: o pagamento já está registrado. "
+                    "Toque em uma forma de pagamento para tentar gravar outra vez.",
+                )
                 return False
-            
+
             # Update closure
             if self.closure:
                 PaymentService.update_closure_for_completion(self.closure, self.document_data)
-            
-            # Copy temp models to permanent models
-            PaymentService.copy_temp_to_permanent(self.document_data)
+
+            # Stock changed: refresh the cache used by stock checks and PLU inquiry
+            from data_layer.model import Product
+            from data_layer.model.definition.warehouse_product_stock import WarehouseProductStock
+
+            self.refresh_product_data_model(Product)
+            self.refresh_product_data_model(WarehouseProductStock)
 
             get_default_pos_printer().print_sale_document(self.document_data)
             

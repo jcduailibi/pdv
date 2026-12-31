@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from data_layer.enums import FormName, ControlName, EventName
 
+from core.decimals import parse_quantity
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -262,9 +263,9 @@ class ProductEvent:
                 'description':    str,
                 'sale_price':     float,
                 'purchase_price': float,
-                'stock':          int,
-                'min_stock':      int,
-                'max_stock':      int,
+                'stock':          parse_quantity,
+                'min_stock':      parse_quantity,
+                'max_stock':      parse_quantity,
             }
 
             engine = Engine()

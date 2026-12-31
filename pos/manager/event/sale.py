@@ -18,6 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
 
+from core.decimals import parse_numpad_amount, to_quantity
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -284,13 +285,11 @@ class SaleEvent:
                 return False
             
             try:
-                # Convert numpad text to integer (numpad value is multiplied by 10^decimal_places)
-                numpad_value = int(numpad_text)
+                # Reject invalid text early; the price needs the currency decimals found below
+                parse_numpad_amount(numpad_text, 2)
             except ValueError:
                 logger.debug("[SALE_DEPARTMENT] Invalid price format: '%s'", numpad_text)
                 return False
-            
-            logger.debug("[SALE_DEPARTMENT] NumPad value (before division): %s", numpad_value)
             
             # Get current currency and divide by 10^decimal_places
             from user_interface.form.message_form import MessageForm
@@ -326,10 +325,8 @@ class SaleEvent:
                 logger.error("[SALE_DEPARTMENT] Error getting currency decimal_places: %s, defaulting to 2", e)
                 decimal_places = 2
             
-            # Divide by 10^decimal_places to get actual price
-            divisor = 10 ** decimal_places
-            price = float(numpad_value) / divisor
-            logger.debug("[SALE_DEPARTMENT] Price after division (numpad_value / %s): %s", divisor, price)
+            price = float(parse_numpad_amount(numpad_text, decimal_places))
+            logger.debug("[SALE_DEPARTMENT] Price: %s", price)
             
             # Import SaleList
             from user_interface.control.sale_list.sale_list import SaleList
@@ -609,7 +606,8 @@ class SaleEvent:
                 unit_price=sale_price,
                 barcode="",  # No barcode for code-based lookup
                 reference_id=str(product.id),
-                plu_no=product.code
+                plu_no=product.code,
+                decimal_places=self._currency_decimal_places()
             )
             
             if success:
@@ -779,7 +777,8 @@ class SaleEvent:
                 unit_price=sale_price,
                 barcode=barcode,
                 reference_id=str(product_barcode.id),
-                plu_no=product.code
+                plu_no=product.code,
+                decimal_places=self._currency_decimal_places()
             )
             
             if success:
@@ -879,7 +878,7 @@ class SaleEvent:
 
         by_wh = defaultdict(int)
         for s in stocks:
-            qty = int(s.quantity or 0)
+            qty = to_quantity(s.quantity)
             loc = locations.get(s.fk_warehouse_location_id)
             wh_name = "—"
             if loc:
@@ -888,13 +887,13 @@ class SaleEvent:
             by_wh[wh_name] += qty
 
         if by_wh:
-            lines = [f"{name}: {qty}" for name, qty in sorted(by_wh.items(), key=lambda x: x[0])]
+            lines = [f"{name}: {to_quantity(qty)}" for name, qty in sorted(by_wh.items(), key=lambda x: x[0])]
             return "\n".join(lines)
 
         products = [p for p in self.product_data.get("Product", []) if p.id == product_id]
         if products:
             p = products[0]
-            master = int(getattr(p, "stock", 0) or 0)
+            master = to_quantity(getattr(p, "stock", 0))
             return f"Product card stock: {master}"
         return "No stock information."
 
@@ -1092,7 +1091,7 @@ class SaleEvent:
         Search order:
           1. ProductBarcode.barcode  → exact match
           2. Product.code            → exact match
-        Uses pending_quantity (set by X button) if > 1, otherwise defaults to 1.
+        Uses pending_quantity (set by X button), otherwise defaults to 1.
 
         Parameters:
             text: String entered on the numpad before Enter was pressed
@@ -1211,7 +1210,8 @@ class SaleEvent:
                 unit_price=sale_price,
                 barcode=lookup_text if sale_type == "PLU_BARCODE" else "",
                 reference_id=str(product_barcode.id) if product_barcode else str(product.id),
-                plu_no=product.code
+                plu_no=product.code,
+                decimal_places=self._currency_decimal_places()
             )
 
             if success:
@@ -1253,12 +1253,20 @@ class SaleEvent:
 
     # ==================== QUANTITY HELPER ====================
 
+    def _currency_decimal_places(self) -> int:
+        """Decimal places of the working currency."""
+        from pos.service.vat_service import VatService
+
+        return VatService.get_currency_decimal_places(
+            getattr(self, "current_currency", None), getattr(self, "product_data", None)
+        )
+
     def _get_and_reset_pending_quantity(self, window=None):
         """
         Return the effective sale quantity and reset pending state.
 
         Priority order:
-          1. self.pending_quantity if > 1  (set by X / quantity button)
+          1. self.pending_quantity if not 1  (set by X / quantity button)
           2. Numpad value (if numeric and positive)
           3. Default: 1.0
 
@@ -1276,7 +1284,7 @@ class SaleEvent:
         quantity = 1.0
 
         # Priority 1: pending_quantity set by X button
-        if hasattr(self, 'pending_quantity') and self.pending_quantity > 1.0:
+        if hasattr(self, 'pending_quantity') and self.pending_quantity != 1.0:
             quantity = self.pending_quantity
             logger.debug("[QTY] Using pending_quantity: %s", quantity)
         elif window:

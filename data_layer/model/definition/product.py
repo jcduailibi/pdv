@@ -23,6 +23,7 @@ from uuid import uuid4
 from data_layer.model.crud_model import Model
 from data_layer.model.crud_model import CRUD
 from data_layer.model.mixins import AuditMixin, SoftDeleteMixin
+from data_layer.model.quantity_type import Quantity
 
 
 class Product(Model, CRUD, AuditMixin, SoftDeleteMixin):
@@ -57,9 +58,9 @@ class Product(Model, CRUD, AuditMixin, SoftDeleteMixin):
     is_allowed_return = Column(Boolean, nullable=False, default=True)
     purchase_price = Column(Numeric(precision=15, scale=4), nullable=True, default=0)
     sale_price = Column(Numeric(precision=15, scale=4), nullable=False, default=0)
-    stock = Column(Integer, nullable=False, default=0)
-    min_stock = Column(Integer, nullable=False, default=0)
-    max_stock = Column(Integer, nullable=False, default=0)
+    stock = Column(Quantity, nullable=False, default=0)
+    min_stock = Column(Quantity, nullable=False, default=0)
+    max_stock = Column(Quantity, nullable=False, default=0)
     stock_unit = Column(String(10), nullable=True)
     stock_unit_no = Column(Integer, nullable=False, default=1)
     vat_no = Column(Integer, nullable=False, default=1)

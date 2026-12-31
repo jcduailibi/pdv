@@ -23,6 +23,7 @@ from uuid import uuid4
 from data_layer.model.crud_model import Model
 from data_layer.model.crud_model import CRUD
 from data_layer.model.mixins import AuditMixin, SoftDeleteMixin
+from data_layer.model.quantity_type import Quantity
 
 
 class WarehouseProductStock(Model, CRUD, AuditMixin, SoftDeleteMixin):
@@ -45,17 +46,17 @@ class WarehouseProductStock(Model, CRUD, AuditMixin, SoftDeleteMixin):
     fk_warehouse_location_id = Column(UUID, ForeignKey("warehouse_location.id"), nullable=False)
     
     # Stock quantities
-    quantity = Column(Integer, nullable=False, default=0)  # Current stock quantity
-    available_quantity = Column(Integer, nullable=False, default=0)  # Available for sale
-    reserved_quantity = Column(Integer, nullable=False, default=0)  # Reserved for orders
-    damaged_quantity = Column(Integer, nullable=False, default=0)  # Damaged items
-    expired_quantity = Column(Integer, nullable=False, default=0)  # Expired items
+    quantity = Column(Quantity, nullable=False, default=0)  # Current stock quantity
+    available_quantity = Column(Quantity, nullable=False, default=0)  # Available for sale
+    reserved_quantity = Column(Quantity, nullable=False, default=0)  # Reserved for orders
+    damaged_quantity = Column(Quantity, nullable=False, default=0)  # Damaged items
+    expired_quantity = Column(Quantity, nullable=False, default=0)  # Expired items
     
     # Replenishment levels
-    min_stock_level = Column(Integer, nullable=False, default=0)  # Minimum stock level
-    max_stock_level = Column(Integer, nullable=False, default=0)  # Maximum stock level
-    reorder_point = Column(Integer, nullable=False, default=0)  # Reorder point
-    reorder_quantity = Column(Integer, nullable=False, default=0)  # Reorder quantity
+    min_stock_level = Column(Quantity, nullable=False, default=0)  # Minimum stock level
+    max_stock_level = Column(Quantity, nullable=False, default=0)  # Maximum stock level
+    reorder_point = Column(Quantity, nullable=False, default=0)  # Reorder point
+    reorder_quantity = Column(Quantity, nullable=False, default=0)  # Reorder quantity
     
     # Cost information
     average_cost = Column(Numeric(precision=15, scale=4), nullable=True, default=0.0)  # Average cost per unit
@@ -80,9 +81,9 @@ class WarehouseProductStock(Model, CRUD, AuditMixin, SoftDeleteMixin):
     last_count_date = Column(DateTime, nullable=True)  # Last physical count date
     
     # Movement statistics
-    total_received = Column(Integer, nullable=False, default=0)  # Total units received
-    total_sold = Column(Integer, nullable=False, default=0)  # Total units sold
-    total_adjusted = Column(Integer, nullable=False, default=0)  # Total units adjusted
+    total_received = Column(Quantity, nullable=False, default=0)  # Total units received
+    total_sold = Column(Quantity, nullable=False, default=0)  # Total units sold
+    total_adjusted = Column(Quantity, nullable=False, default=0)  # Total units adjusted
     
     # Velocity and turnover
     avg_daily_sales = Column(Float, nullable=True, default=0.0)  # Average daily sales
@@ -90,8 +91,8 @@ class WarehouseProductStock(Model, CRUD, AuditMixin, SoftDeleteMixin):
     turnover_rate = Column(Float, nullable=True, default=0.0)  # Inventory turnover rate
     
     # Retail specific fields
-    display_quantity = Column(Integer, nullable=False, default=0)  # Units on display
-    backroom_quantity = Column(Integer, nullable=False, default=0)  # Units in backroom
+    display_quantity = Column(Quantity, nullable=False, default=0)  # Units on display
+    backroom_quantity = Column(Quantity, nullable=False, default=0)  # Units in backroom
     facing_quantity = Column(Integer, nullable=False, default=0)  # Units facing customers
     
     # Alerts and notifications

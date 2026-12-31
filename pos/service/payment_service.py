@@ -266,7 +266,7 @@ class PaymentService:
                 head_temp.save()
             except Exception as save_err:
                 # Log but do not abort: the in-memory value is already updated,
-                # and mark_document_complete() will persist the final state.
+                # and copy_temp_to_permanent() will persist the final state.
                 logger.warning(
                     "[PAYMENT_SERVICE] head_temp.save() failed (will retry on completion): %s",
                     save_err
@@ -411,36 +411,6 @@ class PaymentService:
             return False
     
     @staticmethod
-    def mark_document_complete(document_data: Dict[str, Any]) -> bool:
-        """
-        Mark document as complete by updating transaction status.
-        
-        Args:
-            document_data: Document data dictionary with head
-        
-        Returns:
-            bool: True if successful, False otherwise
-        """
-        if not document_data or not document_data.get("head"):
-            return False
-        
-        try:
-            head_temp = document_data["head"]
-            
-            # Mark document as complete
-            head_temp.transaction_status = TransactionStatus.COMPLETED.value
-            head_temp.is_closed = True
-            head_temp.save()
-            
-            logger.info("[PAYMENT_SERVICE] Document marked as complete: %s",
-                        getattr(head_temp, 'transaction_unique_id', head_temp.id))
-            return True
-            
-        except Exception as e:
-            logger.error("[PAYMENT_SERVICE] mark_document_complete failed: %s", e)
-            return False
-    
-    @staticmethod
     def update_closure_for_completion(closure: Dict[str, Any], document_data: Dict[str, Any]) -> bool:
         """
         Update closure with transaction totals when document is completed.
@@ -508,24 +478,52 @@ class PaymentService:
             return False
     
     @staticmethod
-    def copy_temp_to_permanent(document_data: Dict[str, Any]) -> bool:
+    def load_discount_type_ids() -> Dict[str, Any]:
+        """Return active ``TransactionDiscountType`` ids keyed by upper-case code."""
+        from data_layer.engine import Engine
+        from data_layer.model.definition.transaction_discount_type import TransactionDiscountType
+
+        with Engine().get_session() as session:
+            return {
+                row.code.upper(): row.id
+                for row in session.query(TransactionDiscountType)
+                .filter(TransactionDiscountType.is_deleted.is_(False))
+                .all()
+            }
+
+    @staticmethod
+    def resolve_discount_type_id(discount_type_ids: Dict[str, Any], code: Optional[str]):
+        """Map a temp ``discount_type`` string to its FK, falling back to ``NONE``."""
+        return discount_type_ids.get((code or "NONE").upper()) or discount_type_ids.get("NONE")
+
+    @staticmethod
+    def copy_temp_to_permanent(document_data: Dict[str, Any], cashier_id=None) -> bool:
         """
-        Copy all temp models to permanent models.
+        Copy all temp models to permanent models and close the temp document.
+
+        The permanent rows and the closing of the temp head are committed in a single
+        transaction: on failure nothing is stored, the sale stays open and the call can
+        be repeated. Stock, campaign, loyalty and OFFICE steps run after that commit and
+        never turn a stored sale into a failure (a retry would duplicate it).
         
         Args:
             document_data: Document data dictionary with all temp models
+            cashier_id: Cashier recorded on the stock movements
         
         Returns:
-            bool: True if successful, False otherwise
+            bool: True if the sale was stored, False if nothing was stored
         """
         try:
+            from sqlalchemy import update as sql_update
+            from data_layer.engine import Engine
             from data_layer.auto_save import AutoSaveModel
             from data_layer.model.definition.transaction_head import TransactionHead
             from data_layer.model.definition.transaction_payment import TransactionPayment
             from data_layer.model.definition.transaction_change import TransactionChange
             from data_layer.model.definition.Transaction_loyalty import TransactionLoyalty
             from data_layer.model.definition.transaction_discount import TransactionDiscount
-            from data_layer.model.definition.transaction_discount_type import TransactionDiscountType
+            from data_layer.model.definition.transaction_product import TransactionProduct
+            from data_layer.model.definition.transaction_department import TransactionDepartment
             from uuid import uuid4
 
             from pos.service.loyalty_earn_service import LoyaltyEarnService
@@ -547,32 +545,56 @@ class PaymentService:
                 if hasattr(head_temp, key):
                     setattr(head, key, getattr(head_temp, key))
             head.id = uuid4()
-            head.create()
+            head.transaction_status = TransactionStatus.COMPLETED.value
+            head.is_closed = True
+            records = [head]
+
+            # Copy sale lines; keep temp -> permanent ids so discounts can be re-linked
+            product_lines = []
+            line_id_map: Dict[Any, Any] = {}
+            for group, model_class in (
+                ("products", TransactionProduct),
+                ("departments", TransactionDepartment),
+            ):
+                for line_temp in document_data.get(group) or []:
+                    if isinstance(line_temp, AutoSaveModel):
+                        line_temp = line_temp.unwrap()
+                    # Department rows have no is_cancel column, so a deleted line would
+                    # be stored as sold; products keep the flag and are copied as is.
+                    if group == "departments" and getattr(line_temp, "is_cancel", False):
+                        continue
+                    line = model_class()
+                    for key in line_temp.__table__.columns.keys():
+                        if hasattr(line_temp, key):
+                            setattr(line, key, getattr(line_temp, key))
+                    line.fk_transaction_head_id = head.id
+                    line.id = uuid4()
+                    line_id_map[line_temp.id] = line.id
+                    records.append(line)
+                    if group == "products":
+                        product_lines.append(line_temp)
+
+            # Permanent payment ids are chosen here because discounts may reference them
+            payment_id_map: Dict[Any, Any] = {}
+            for pay_temp in document_data.get("payments") or []:
+                if isinstance(pay_temp, AutoSaveModel):
+                    pay_temp = pay_temp.unwrap()
+                payment_id_map[pay_temp.id] = uuid4()
 
             # Map temp ``discount_type`` string (e.g. LOYALTY, CAMPAIGN, PRODUCT) to FK.
             # ``CAMPAIGN`` requires a ``transaction_discount_type`` row (seed + startup patch).
             # ``discount_code`` on each temp row carries campaign ``Campaign.code`` or a short coupon token (column length 15).
-            discount_type_map: Dict[str, Any] = {}
+            discount_type_ids: Dict[str, Any] = {}
             if document_data.get("discounts"):
-                from data_layer.engine import Engine as _Engine
-
-                with _Engine().get_session() as _s:
-                    for row in (
-                        _s.query(TransactionDiscountType)
-                        .filter(TransactionDiscountType.is_deleted.is_(False))
-                        .all()
-                    ):
-                        discount_type_map[row.code.upper()] = row.id
-
-            def _discount_type_id(code: str):
-                c = (code or "NONE").upper()
-                return discount_type_map.get(c) or discount_type_map.get("NONE")
+                discount_type_ids = PaymentService.load_discount_type_ids()
 
             if document_data.get("discounts"):
                 for disc_temp in document_data["discounts"]:
                     if isinstance(disc_temp, AutoSaveModel):
                         disc_temp = disc_temp.unwrap()
-                    fk_dt = _discount_type_id(getattr(disc_temp, "discount_type", None))
+                    fk_dt = PaymentService.resolve_discount_type_id(
+                        discount_type_ids, getattr(disc_temp, "discount_type", None)
+                    )
                     if not fk_dt:
                         logger.error("[PAYMENT_SERVICE] Skip discount: no TransactionDiscountType for %s", getattr(disc_temp, "discount_type", None))
                         continue
@@ -580,15 +602,15 @@ class PaymentService:
                     disc.id = uuid4()
                     disc.fk_transaction_head_id = head.id
                     disc.fk_discount_type_id = fk_dt
-                    disc.fk_transaction_product_id = getattr(disc_temp, "fk_transaction_product_id", None)
-                    disc.fk_transaction_payment_id = getattr(disc_temp, "fk_transaction_payment_id", None)
-                    disc.fk_transaction_department_id = getattr(disc_temp, "fk_transaction_department_id", None)
+                    disc.fk_transaction_product_id = line_id_map.get(getattr(disc_temp, "fk_transaction_product_id", None))
+                    disc.fk_transaction_payment_id = payment_id_map.get(getattr(disc_temp, "fk_transaction_payment_id", None))
+                    disc.fk_transaction_department_id = line_id_map.get(getattr(disc_temp, "fk_transaction_department_id", None))
                     disc.line_no = getattr(disc_temp, "line_no", 1)
                     disc.discount_amount = getattr(disc_temp, "discount_amount", 0)
                     disc.discount_rate = getattr(disc_temp, "discount_rate", None)
                     disc.discount_code = getattr(disc_temp, "discount_code", None)
                     disc.is_cancel = bool(getattr(disc_temp, "is_cancel", False))
-                    disc.create()
+                    records.append(disc)
 
             # Copy payments
             if document_data.get("payments"):
@@ -602,8 +624,8 @@ class PaymentService:
                                 setattr(pay, key, head.id)
                             else:
                                 setattr(pay, key, getattr(pay_temp, key))
-                    pay.id = uuid4()
-                    pay.create()
+                    pay.id = payment_id_map[pay_temp.id]
+                    records.append(pay)
 
             # Copy changes
             if document_data.get("changes"):
@@ -618,7 +640,7 @@ class PaymentService:
                             else:
                                 setattr(change, key, getattr(change_temp, key))
                     change.id = uuid4()
-                    change.create()
+                    records.append(change)
 
             if document_data.get("loyalty"):
                 for loy_temp in document_data["loyalty"]:
@@ -632,7 +654,40 @@ class PaymentService:
                             else:
                                 setattr(loy, key, getattr(loy_temp, key))
                     loy.id = uuid4()
-                    loy.create()
+                    records.append(loy)
+
+            with Engine().get_session() as session:
+                session.add_all(records)
+                session.execute(
+                    sql_update(type(head_temp))
+                    .where(type(head_temp).id == head_temp.id)
+                    .values(
+                        transaction_status=TransactionStatus.COMPLETED.value,
+                        is_closed=True,
+                    )
+                )
+
+            head_temp.transaction_status = TransactionStatus.COMPLETED.value
+            head_temp.is_closed = True
+
+        except Exception as e:
+            logger.error("[PAYMENT_SERVICE] Sale not stored, document stays open: %s", e)
+            return False
+
+        logger.info("[PAYMENT_SERVICE] Document stored: %s", head_temp.transaction_unique_id)
+
+        try:
+            # Deduct stock for completed sales (deduct_stock_on_sale logs its own errors)
+            from data_layer.model.definition.transaction_status import TransactionType
+            from pos.service.inventory_service import InventoryService
+
+            transaction_type = getattr(head_temp, "transaction_type", None)
+            if product_lines and transaction_type in (None, TransactionType.SALE.value):
+                InventoryService.deduct_stock_on_sale(
+                    transaction_head_id=head.id,
+                    products=product_lines,
+                    cashier_id=cashier_id,
+                )
 
             from pos.service.campaign.campaign_audit_service import CampaignAuditService
 
@@ -685,6 +740,6 @@ class PaymentService:
             return True
 
         except Exception as e:
-            logger.error("[PAYMENT_SERVICE] Error copying temp to permanent: %s", e)
-            return False
+            logger.error("[PAYMENT_SERVICE] Sale stored, but a follow-up step failed: %s", e)
+            return True
 

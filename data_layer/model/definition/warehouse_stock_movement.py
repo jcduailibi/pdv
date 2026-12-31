@@ -23,6 +23,7 @@ from uuid import uuid4
 from data_layer.model.crud_model import Model
 from data_layer.model.crud_model import CRUD
 from data_layer.model.mixins import AuditMixin, SoftDeleteMixin
+from data_layer.model.quantity_type import Quantity
 
 
 class WarehouseStockMovement(Model, CRUD, AuditMixin, SoftDeleteMixin):
@@ -49,7 +50,7 @@ class WarehouseStockMovement(Model, CRUD, AuditMixin, SoftDeleteMixin):
     # Movement details
     movement_type = Column(String(50), nullable=False)  # RECEIPT, SALE, TRANSFER, ADJUSTMENT, RETURN, LOSS, DAMAGE
     movement_subtype = Column(String(50), nullable=True)  # PURCHASE, CUSTOMER_RETURN, SUPPLIER_RETURN, CYCLE_COUNT, etc.
-    quantity = Column(Integer, nullable=False)  # Quantity moved (positive for increases, negative for decreases)
+    quantity = Column(Quantity, nullable=False)  # Quantity moved (positive for increases, negative for decreases)
     unit_cost = Column(Numeric(precision=15, scale=4), nullable=True)  # Cost per unit
     total_cost = Column(Numeric(precision=15, scale=4), nullable=True)  # Total cost of movement
     
@@ -87,8 +88,8 @@ class WarehouseStockMovement(Model, CRUD, AuditMixin, SoftDeleteMixin):
     total_weight = Column(Float, nullable=True)  # Total weight moved
     
     # Before and after quantities (for audit trail)
-    quantity_before = Column(Integer, nullable=True)  # Quantity before movement
-    quantity_after = Column(Integer, nullable=True)  # Quantity after movement
+    quantity_before = Column(Quantity, nullable=True)  # Quantity before movement
+    quantity_after = Column(Quantity, nullable=True)  # Quantity after movement
     
     # Approval and authorization
     requires_approval = Column(Boolean, nullable=False, default=False)

@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from decimal import Decimal
 from PySide6.QtWidgets import (QWidget, QVBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView,
                                QDialog, QPushButton, QHBoxLayout, QLabel)
 from PySide6.QtCore import Qt
@@ -454,6 +455,7 @@ class SaleList(QWidget):
                 - plu_no: Product lookup number
                 - department_no: Department classification
                 - id: Internal product ID
+                - decimal_places: Currency decimals used to round the line total
         
         Returns:
             bool: True if product was added successfully, False otherwise
@@ -466,6 +468,13 @@ class SaleList(QWidget):
         custom_sales_data.quantity = float(quantity)
         custom_sales_data.price = float(unit_price)
         custom_sales_data.total_amount = custom_sales_data.quantity * custom_sales_data.price
+        if kwargs.get('decimal_places') is not None:
+            # Same rounding as the stored line, so list and receipt agree
+            from pos.service.vat_service import VatService
+            custom_sales_data.total_amount = VatService.round_by_currency(
+                Decimal(str(custom_sales_data.quantity)) * Decimal(str(custom_sales_data.price)),
+                kwargs['decimal_places']
+            )
         
         # Set default transaction properties
         custom_sales_data.transaction = "Sale"      # Default to sale transaction

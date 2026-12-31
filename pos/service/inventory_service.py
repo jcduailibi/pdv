@@ -21,6 +21,7 @@ from decimal import Decimal
 from typing import Optional, List, Dict, Any
 from uuid import uuid4
 
+from core.decimals import to_quantity
 from core.logger import get_logger
 from core.exceptions import DatabaseError
 
@@ -202,14 +203,15 @@ class InventoryService:
         if product is None:
             return False, "Product not found"
 
-        current_stock = int(product.stock) if product.stock is not None else 0
+        current_stock = to_quantity(product.stock)
+        requested = to_quantity(quantity)
         allow_negative = bool(product.is_allowed_negative_stock)
 
-        if not allow_negative and current_stock < int(quantity):
+        if not allow_negative and current_stock < requested:
             return (
                 False,
                 f"Insufficient stock for '{product.name}'. "
-                f"Available: {current_stock}, Requested: {int(quantity)}",
+                f"Available: {current_stock}, Requested: {requested}",
             )
 
         return True, ""
@@ -263,7 +265,7 @@ class InventoryService:
                         continue
 
                     product_id = getattr(prod_line, "fk_product_id", None)
-                    qty = int(getattr(prod_line, "quantity", 0))
+                    qty = to_quantity(getattr(prod_line, "quantity", 0))
                     if not product_id or qty <= 0:
                         continue
 
@@ -384,7 +386,7 @@ class InventoryService:
 
                 for prod_line in products:
                     product_id = getattr(prod_line, "fk_product_id", None)
-                    qty = int(getattr(prod_line, "quantity", 0))
+                    qty = to_quantity(getattr(prod_line, "quantity", 0))
                     if not product_id or qty <= 0:
                         continue
 
@@ -577,7 +579,7 @@ class InventoryService:
     def receive_stock(
         product_id,
         location_id,
-        quantity: int,
+        quantity: Decimal,
         unit_cost: Optional[Decimal] = None,
         reference_document: Optional[str] = None,
         supplier_name: Optional[str] = None,
@@ -594,7 +596,7 @@ class InventoryService:
         Args:
             product_id: UUID of the product
             location_id: UUID of the target WarehouseLocation
-            quantity: Number of units received (positive integer)
+            quantity: Number of units received (positive, may be fractional)
             unit_cost: Optional cost per unit
             reference_document: e.g. purchase order number or delivery note
             supplier_name: Name of the supplier
@@ -605,6 +607,7 @@ class InventoryService:
         Returns:
             bool: True on success, False on error
         """
+        quantity = to_quantity(quantity)
         if quantity <= 0:
             logger.warning("[InventoryService.receive_stock] Quantity must be > 0")
             return False
@@ -728,7 +731,7 @@ class InventoryService:
     def adjust_stock(
         product_id,
         location_id,
-        counted_quantity: int,
+        counted_quantity: Decimal,
         reason: Optional[str] = None,
         adjustment_type: str = "CYCLE_COUNT",
         cashier_id=None,
@@ -751,6 +754,7 @@ class InventoryService:
         Returns:
             bool: True on success, False on error
         """
+        counted_quantity = to_quantity(counted_quantity)
         product_id = InventoryService._to_uuid(product_id)
         location_id = InventoryService._to_uuid(location_id)
 
@@ -879,7 +883,7 @@ class InventoryService:
         product_id,
         from_location_id,
         to_location_id,
-        quantity: int,
+        quantity: Decimal,
         cashier_id=None,
         reason: Optional[str] = None,
     ) -> bool:
@@ -894,13 +898,14 @@ class InventoryService:
             product_id: UUID of the product
             from_location_id: UUID of the source WarehouseLocation
             to_location_id: UUID of the destination WarehouseLocation
-            quantity: Number of units to transfer (positive integer)
+            quantity: Number of units to transfer (positive, may be fractional)
             cashier_id: UUID of the cashier authorising the transfer
             reason: Optional reason text
 
         Returns:
             bool: True on success, False on error (including insufficient stock)
         """
+        quantity = to_quantity(quantity)
         if quantity <= 0:
             logger.warning("[InventoryService.transfer_stock] Quantity must be > 0")
             return False

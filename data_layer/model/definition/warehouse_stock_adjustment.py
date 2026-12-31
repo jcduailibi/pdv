@@ -23,6 +23,7 @@ from uuid import uuid4
 from data_layer.model.crud_model import Model
 from data_layer.model.crud_model import CRUD
 from data_layer.model.mixins import AuditMixin, SoftDeleteMixin
+from data_layer.model.quantity_type import Quantity
 
 
 class WarehouseStockAdjustment(Model, CRUD, AuditMixin, SoftDeleteMixin):
@@ -51,9 +52,9 @@ class WarehouseStockAdjustment(Model, CRUD, AuditMixin, SoftDeleteMixin):
     adjustment_reason = Column(String(100), nullable=True)  # THEFT, DAMAGE, EXPIRY, SYSTEM_ERROR, etc.
     
     # Quantities
-    system_quantity = Column(Integer, nullable=False)  # Quantity according to system
-    counted_quantity = Column(Integer, nullable=False)  # Quantity actually counted
-    quantity_difference = Column(Integer, nullable=False)  # Difference (counted - system)
+    system_quantity = Column(Quantity, nullable=False)  # Quantity according to system
+    counted_quantity = Column(Quantity, nullable=False)  # Quantity actually counted
+    quantity_difference = Column(Quantity, nullable=False)  # Difference (counted - system)
     
     # Cost impact
     unit_cost = Column(Numeric(precision=15, scale=4), nullable=True)  # Cost per unit
@@ -123,7 +124,7 @@ class WarehouseStockAdjustment(Model, CRUD, AuditMixin, SoftDeleteMixin):
     source_system = Column(String(50), nullable=True)  # Source system
     
     # Audit trail
-    original_counted_quantity = Column(Integer, nullable=True)  # Original count before any recounts
+    original_counted_quantity = Column(Quantity, nullable=True)  # Original count before any recounts
     adjustment_history = Column(Text, nullable=True)  # JSON history of adjustments
     
     # Notification and alerts

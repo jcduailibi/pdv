@@ -806,6 +806,10 @@ class DocumentManager:
                 dept.create()
             
             # Discounts
+            discount_type_ids = {}
+            if self.document_data.get("discounts"):
+                from pos.service.payment_service import PaymentService
+                discount_type_ids = PaymentService.load_discount_type_ids()
             for disc_temp in self.document_data.get("discounts", []):
                 # Unwrap if it's an AutoSaveModel
                 if isinstance(disc_temp, AutoSaveModel):
@@ -830,6 +834,10 @@ class DocumentManager:
                                 setattr(disc, "fk_transaction_department_id", total_id_map.get(getattr(disc_temp, key)))
                         else:
                             setattr(disc, key, getattr(disc_temp, key))
+                # Temp rows hold a type code; the permanent table requires the FK
+                disc.fk_discount_type_id = PaymentService.resolve_discount_type_id(
+                    discount_type_ids, disc_temp.discount_type
+                )
                 disc.id = uuid4()
                 # Create using CRUD.create()
                 disc.create()
