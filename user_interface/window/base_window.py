@@ -401,7 +401,7 @@ class BaseWindow(QMainWindow):
                         button.setText(product_name)
                         pass  # Button text set to product name
                     else:
-                        pass  # No product found for code
+                        button.hide()  # No product to sell with this button
                 
                 elif function_name == "SALE_PLU_BARCODE":
                     # Find product_barcode by barcode from product_data cache, then get product
@@ -422,9 +422,9 @@ class BaseWindow(QMainWindow):
                             button.setText(product_name)
                             pass  # Button text set to product name
                         else:
-                            pass  # Product not found for barcode's product id
+                            button.hide()  # No product to sell with this button
                     else:
-                        pass  # No product_barcode found for barcode
+                        button.hide()  # No product to sell with this button
             except Exception:
                 pass
         

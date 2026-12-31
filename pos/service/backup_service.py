@@ -79,13 +79,18 @@ def copy_to(folder: Path, pos_no: int) -> Path:
     return target
 
 
+def copy_beside_database(pos_no: int) -> Path:
+    """Copy to the "backups" folder of this computer; raises like copy_to."""
+    folder = _database_path().parent / "backups"
+    folder.mkdir(exist_ok=True)
+    return copy_to(folder, pos_no)
+
+
 def backup(chosen_folder: str, pos_no: int) -> str:
     """Make both copies; return the problem to show to the user, or ""."""
     local_saved = True
     try:
-        local = _database_path().parent / "backups"
-        local.mkdir(exist_ok=True)
-        copy_to(local, pos_no)
+        copy_beside_database(pos_no)
     except (OSError, sqlite3.Error) as e:
         logger.error("[BACKUP] Local copy failed: %s", e)
         local_saved = False

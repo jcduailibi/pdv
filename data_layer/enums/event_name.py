@@ -225,6 +225,8 @@ class EventName(enum.Enum):
     PRODUCT_SEARCH = "PRODUCT_SEARCH"              # Execute product search from search textbox
     PRODUCT_DETAIL = "PRODUCT_DETAIL"              # Open product detail dialog for selected product
     PRODUCT_DETAIL_SAVE = "PRODUCT_DETAIL_SAVE"    # Save product info changes from product detail dialog
+    PRODUCT_IMPORT = "PRODUCT_IMPORT"              # Import products from a spreadsheet
+    PRODUCT_TEMPLATE = "PRODUCT_TEMPLATE"          # Save the empty product spreadsheet
 
     # Customer Management Events
     CUSTOMER_LIST_FORM = "CUSTOMER_LIST_FORM"      # Navigate to customer list / search form

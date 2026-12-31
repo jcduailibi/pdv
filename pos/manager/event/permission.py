@@ -34,7 +34,7 @@ MANAGER_EVENTS = frozenset(event.name for event in (
     EventName.MARKUP_BY_AMOUNT, EventName.MARKUP_BY_PERCENT,
     EventName.OPEN_CASH_DRAWER, EventName.CASH_IN, EventName.CASH_OUT,
     EventName.CLOSURE, EventName.CLOSURE_DETAIL_FORM, EventName.CLOSURE_RECEIPTS_FORM,
-    EventName.PRODUCT_DETAIL_SAVE, EventName.STOCK_IN_CONFIRM, EventName.STOCK_ADJUSTMENT_CONFIRM,
+    EventName.PRODUCT_DETAIL_SAVE, EventName.PRODUCT_IMPORT, EventName.STOCK_IN_CONFIRM, EventName.STOCK_ADJUSTMENT_CONFIRM,
 ))
 
 # Only an administrator who is logged in.

@@ -503,3 +503,28 @@ def insert_product_detail_controls(session, product_detail_form, cashier_id: str
     ))
 
     session.flush()
+
+
+def ensure_product_import_buttons(session, cashier_id: str) -> None:
+    """Idempotent: add the spreadsheet buttons to the product list (new and old databases)."""
+    from data_layer.model.definition.form import Form
+
+    form = session.query(Form).filter(Form.name == FormName.PRODUCT_LIST.name).first()
+    if not form:
+        return
+    for event, caption, tip, color, x in (
+        (EventName.PRODUCT_IMPORT, "IMPORT SPREADSHEET", "Add or update products from a spreadsheet", "0x2E7D32", 170),
+        (EventName.PRODUCT_TEMPLATE, "SPREADSHEET TEMPLATE", "Save an empty spreadsheet to fill in", "0x546E7A", 515),
+    ):
+        if session.query(FormControl.id).filter(
+            FormControl.fk_form_id == form.id, FormControl.name == event.value
+        ).first():
+            continue
+        session.add(FormControl(
+            fk_form_id=form.id, name=event.value, form_control_function1=event.value, type_no=1, type="BUTTON",
+            width=335, height=65, location_x=x, location_y=660, caption1=caption, text_alignment="CENTER",
+            character_casing="UPPER", font="Tahoma", tool_tip=tip, font_auto_height=False, font_size=14,
+            input_type="ALPHANUMERIC", back_color=color, fore_color="0xFFFFFF",
+            fk_cashier_create_id=cashier_id, fk_cashier_update_id=cashier_id,
+        ))
+    session.commit()

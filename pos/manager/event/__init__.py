@@ -30,3 +30,4 @@ from .customer import CustomerEvent
 from .campaign import CampaignEvent
 from .permission import PermissionEvent
 from .backup import BackupEvent
+from .product_import import ProductImportEvent

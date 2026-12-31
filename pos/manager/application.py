@@ -146,6 +146,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
         from data_layer.db_init_data.forms.closure import ensure_closure_cash_movement_buttons
         from data_layer.db_init_data.forms.customer import ensure_customer_loyalty_points_grid
         from data_layer.db_init_data.forms.management import ensure_manager_checkbox
+        from data_layer.db_init_data.forms.product import ensure_product_import_buttons
         from data_layer.db_init_data.forms.sale import ensure_sale_form_coupon_button
         from data_layer.db_init_data.forms.setting_form import (
             ensure_pos_settings_buttons, ensure_settings_hub_layout, ensure_store_settings_form,
@@ -176,6 +177,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
                 ensure_pos_settings_buttons(_session, _patch_cashier.id)
                 ensure_store_settings_form(_session, _patch_cashier.id)
                 ensure_manager_checkbox(_session, _patch_cashier.id)
+                ensure_product_import_buttons(_session, _patch_cashier.id)
         
         # Initialize KeyboardSettingsLoader for virtual keyboard settings
         from user_interface.control.virtual_keyboard.keyboard_settings_loader import KeyboardSettingsLoader

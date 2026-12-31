@@ -42,7 +42,7 @@ class SaleService:
     @staticmethod
     def get_vat_rate_for_product(product, product_data: Dict[str, Any]) -> float:
         """
-        Get VAT rate for a product based on its department.
+        Get VAT rate for a product: its own rate or, without one, that of its department.
         
         Args:
             product: Product object
@@ -54,6 +54,10 @@ class SaleService:
         if not product:
             return 0.0
         
+        vat = next((v for v in product_data.get("Vat", []) if v.id == product.fk_vat_id), None)
+        if vat:
+            return float(vat.rate)
+
         # Get department from product
         dept_main_group_id = product.fk_department_main_group_id
         if not dept_main_group_id:
