@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import os
 from PySide6.QtWidgets import QMainWindow
 
+from core.locale_format import canonical_field, field_kind, local_field
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -239,7 +240,7 @@ class BaseWindow(QMainWindow):
                         # Textbox names are uppercase (e.g., "POS_NO_IN_STORE")
                         # Model attributes are lowercase (e.g., "pos_no_in_store")
                         field_name = textbox_name.lower()
-                        values[field_name] = child.text()
+                        values[field_name] = canonical_field(child.text(), getattr(child, 'value_kind', ''))
                 
                 for child in content_widget.findChildren(CheckBox):
                     try:
@@ -689,11 +690,12 @@ class BaseWindow(QMainWindow):
                 
                 # Load value from model instance
                 if model_instance:
+                    textbox.value_kind = field_kind(model_instance, field_name)
                     try:
                         value = getattr(model_instance, field_name, None)
                         if value is not None:
                             # Convert to string for textbox
-                            textbox.setText(str(value))
+                            textbox.setText(local_field(value, textbox.value_kind))
                             logger.debug("[LOAD_DATA] Loaded %s = %s into textbox '%s' (panel: %s, model: %s)", field_name, value, textbox_name, panel_name, model_class_name)
                     except Exception as e:
                         logger.error("[LOAD_DATA] Error loading %s from %s: %s", field_name, model_class_name, e)

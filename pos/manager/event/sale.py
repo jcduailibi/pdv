@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
 from core.decimals import format_money, parse_numpad_amount, to_quantity
+from core.locale_format import local_quantity
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -887,7 +888,7 @@ class SaleEvent:
             by_wh[wh_name] += qty
 
         if by_wh:
-            lines = [f"{name}: {to_quantity(qty)}" for name, qty in sorted(by_wh.items(), key=lambda x: x[0])]
+            lines = [f"{name}: {local_quantity(str(to_quantity(qty)))}" for name, qty in sorted(by_wh.items(), key=lambda x: x[0])]
             return "\n".join(lines)
 
         products = [p for p in self.product_data.get("Product", []) if p.id == product_id]

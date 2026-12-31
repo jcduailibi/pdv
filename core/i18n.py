@@ -22,9 +22,10 @@ from functools import lru_cache
 from settings.settings import Settings
 
 # Placeholders accepted in the catalogs. In the source text "{}" matches any value;
-# in the translation "{0}" puts it back as is and "{0:tr}" puts it back translated.
+# in the translation "{0}" puts it back as is, "{0:tr}" translated
+# and "{0:n}" with its decimal numbers in the local format.
 _SOURCE_SLOT = re.compile(r"\{\}")
-_TARGET_SLOT = re.compile(r"\{(\d+)(:tr)?\}")
+_TARGET_SLOT = re.compile(r"\{(\d+)(:tr|:n)?\}")
 
 
 @lru_cache(maxsize=1)
@@ -63,12 +64,23 @@ def _translate(text, catalog):
     for regex, target in patterns:
         match = regex.fullmatch(text)
         if match:
-            return _TARGET_SLOT.sub(
-                lambda slot: _translate(match.group(int(slot[1]) + 1), catalog)
-                if slot[2] else match.group(int(slot[1]) + 1),
-                target,
-            )
+            return _TARGET_SLOT.sub(lambda slot: _fill_slot(slot, match, catalog), target)
     return text
+
+
+def _fill_slot(slot, match, catalog):
+    value = match.group(int(slot[1]) + 1)
+    if slot[2] == ":tr":
+        return _translate(value, catalog)
+    if slot[2] == ":n":
+        from core.locale_format import local_numbers_in
+        return local_numbers_in(value)
+    return value
+
+
+def is_pt_br() -> bool:
+    """Return True when the screens are in Brazilian Portuguese."""
+    return _catalog() is not None
 
 
 def tr_value(value):

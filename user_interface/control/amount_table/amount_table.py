@@ -22,7 +22,8 @@ from PySide6.QtGui import QFont, QFontMetrics
 from decimal import Decimal, InvalidOperation
 from typing import Optional, Callable
 
-from core.i18n import tr
+from core.i18n import is_pt_br, tr
+from core.locale_format import local_amount
 
 
 class AmountTable(QWidget):
@@ -106,11 +107,11 @@ class AmountTable(QWidget):
         """Setup the table rows with labels and initial values."""
         # Row labels and initial values
         rows_data = [
-            (tr("Sales Amount:"), "0.00"),
-            (tr("Discount Amount:"), "0.00"),
-            (tr("Net Amount:"), "0.00"),
-            (tr("Payment Amount:"), "0.00"),
-            (tr("Balance Amount:"), "0.00")
+            (tr("Sales Amount:"), local_amount(0)),
+            (tr("Discount Amount:"), local_amount(0)),
+            (tr("Net Amount:"), local_amount(0)),
+            (tr("Payment Amount:"), local_amount(0)),
+            (tr("Balance Amount:"), local_amount(0))
         ]
         
         # Set default font
@@ -238,10 +239,11 @@ class AmountTable(QWidget):
             row: Row index
             value: Amount value to set
         """
-        formatted_value = f"{value:,.2f}"
+        formatted_value = local_amount(value) if is_pt_br() else f"{value:,.2f}"
         item = self.table_widget.item(row, 1)
         if item:
             item.setText(formatted_value)
+            item.setData(Qt.ItemDataRole.UserRole, f"{value:.2f}")  # Read back by _get_amount_value
             
             # Apply bold font for Balance Amount row
             if row == self.BALANCE_AMOUNT_ROW:
@@ -261,7 +263,7 @@ class AmountTable(QWidget):
         item = self.table_widget.item(row, 1)
         if item:
             try:
-                return Decimal(item.text().replace(',', ''))
+                return Decimal(item.data(Qt.ItemDataRole.UserRole) or "0")
             except (InvalidOperation, ValueError):
                 pass
         return Decimal('0')

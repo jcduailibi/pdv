@@ -21,6 +21,7 @@ from PySide6.QtCore import Qt
 from typing import Optional, Callable, List
 
 from core.i18n import tr, tr_value
+from core.locale_format import local_amount
 
 
 class PaymentListData:
@@ -421,7 +422,7 @@ class PaymentList(QWidget):
         
         # Create table display items with proper formatting
         description_item = QTableWidgetItem(description)
-        amount_item = QTableWidgetItem(f"{total:.2f}")
+        amount_item = QTableWidgetItem(local_amount(total))
         
         # Populate the table row with formatted data
         self.table_widget.setItem(row_position, 0, description_item)

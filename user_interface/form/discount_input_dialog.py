@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from user_interface.control.textbox import TextBox
 
 from core.i18n import tr
+from core.locale_format import canonical_number, decimal_separator
 
 
 class DiscountInputDialog(QDialog):
@@ -190,7 +191,7 @@ class DiscountInputDialog(QDialog):
         outer.addWidget(body)
 
     def _make_key_button(self, label: str, parent: QWidget) -> QPushButton:
-        btn = QPushButton(label, parent)
+        btn = QPushButton(decimal_separator() if label == "." else label, parent)
         btn.setFocusPolicy(Qt.NoFocus)
         btn.setFont(QFont("Tahoma", 18, QFont.Bold))
         btn.setFixedHeight(58)
@@ -235,18 +236,19 @@ class DiscountInputDialog(QDialog):
 
     def _on_key(self, key: str) -> None:
         t = self._display.text()
+        separator = decimal_separator()
         if key == "⌫":
             self._display.setText(t[:-1])
             return
         if key == ".":
-            if "." not in t:
+            if separator not in t:
                 if not t:
                     t = "0"
-                self._display.setText(t + ".")
+                self._display.setText(t + separator)
             return
 
-        if "." in t:
-            decimals_entered = len(t.split(".")[1])
+        if separator in t:
+            decimals_entered = len(t.split(separator)[1])
             if decimals_entered >= self.decimal_places:
                 return
         self._display.setText(t + key)
@@ -256,12 +258,12 @@ class DiscountInputDialog(QDialog):
 
     def _on_apply(self) -> None:
         text = self._entry_text()
-        if not text or text == ".":
+        if not text or text in (".", ","):
             self._show_error("Please enter a value.")
             return
 
         try:
-            value = float(text)
+            value = float(canonical_number(text))
         except ValueError:
             self._show_error("Invalid number.")
             return

@@ -21,6 +21,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 from core.i18n import tr
+from core.locale_format import decimal_separator
 
 
 class NumPadButton(QtWidgets.QPushButton):
@@ -98,7 +99,7 @@ class NumPadButton(QtWidgets.QPushButton):
             key of the button
         """
         self._key = key
-        self.setText(tr(key))
+        self.setText(decimal_separator() if key == "." else tr(key))
 
     def apply_visual_profile(self, *, base_bg, hover_bg, pressed_bg, text_color,
                              border_color, border_radius, border_width,

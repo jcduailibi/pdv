@@ -20,6 +20,7 @@ from PySide6 import QtGui, QtCore, QtWidgets
 from PySide6.QtGui import QPainter, Qt, QColor
 from PySide6.QtWidgets import QWidget, QGridLayout, QSizePolicy, QVBoxLayout, QLineEdit, QApplication
 
+from core.locale_format import decimal_separator
 from core.logger import get_logger
 from user_interface.control.numpad.numpad_button import NumPadButton
 
@@ -559,7 +560,7 @@ class NumPad(QWidget):
             self.text_display.setText("")
         elif key == 'Backspace':
             self.current_text = self.current_text[:-1]
-            self.text_display.setText(self.current_text)
+            self._show_current_text()
         elif key == 'Enter':
             # Capture the accumulated text, then clear the display BEFORE invoking
             # any callback.  This prevents downstream code (e.g. quantity helpers)
@@ -583,7 +584,7 @@ class NumPad(QWidget):
                 if not self.current_text:
                     self.current_text = "0"
             self.current_text += key
-            self.text_display.setText(self.current_text)
+            self._show_current_text()
         
         # Regular callback receives individual key presses (not Enter).
         # enter_callback_function is intentionally NOT called for non-Enter keys.
@@ -593,6 +594,10 @@ class NumPad(QWidget):
         # Emit the signal with the key
         if key != 'Enter':
             self.numpad_signal.emit(key)
+
+    def _show_current_text(self):
+        """Show the text with the local decimal separator; current_text always uses '.'."""
+        self.text_display.setText(self.current_text.replace(".", decimal_separator()))
 
     def set_event(self, function):
         """Set the callback function for individual key presses (digits, Backspace, Clear).
@@ -638,7 +643,7 @@ class NumPad(QWidget):
             Text to display
         """
         self.current_text = text
-        self.text_display.setText(text)
+        self._show_current_text()
 
     def resizeEvent(self, event):
         """Override resize event to recalculate dimensions and update layout

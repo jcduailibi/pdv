@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 from data_layer.enums import FormName, ControlName
 
 from core.decimals import parse_quantity
+from core.locale_format import canonical_number
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -346,7 +347,7 @@ class WarehouseEvent:
                         reason_text = child.text().strip()
 
             try:
-                quantity = parse_quantity(qty_text)
+                quantity = parse_quantity(canonical_number(qty_text))
                 if quantity <= 0:
                     raise ValueError("must be > 0")
             except ValueError:
@@ -507,7 +508,7 @@ class WarehouseEvent:
                         reason_text = child.text().strip()
 
             try:
-                counted_qty = parse_quantity(qty_text)
+                counted_qty = parse_quantity(canonical_number(qty_text))
                 if counted_qty < 0:
                     raise ValueError("cannot be negative")
             except ValueError:

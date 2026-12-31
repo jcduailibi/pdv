@@ -24,7 +24,8 @@ from PySide6.QtWidgets import QStatusBar, QLabel
 from core.logger import get_logger
 from data_layer.auto_save import AutoSaveModel, AutoSaveDict
 
-from core.i18n import tr, tr_value
+from core.i18n import is_pt_br, tr, tr_value
+from core.locale_format import local_numbers_in
 
 logger = get_logger(__name__)
 
@@ -63,8 +64,12 @@ class StatusBar(QStatusBar):
         """Update both date/time and info labels"""
         # Update date/time
         date_time = QDateTime.currentDateTime()
+        if is_pt_br():
+            blink_format, steady_format = 'dd/MM/yyyy hh mm', 'dd/MM/yyyy hh:mm'
+        else:
+            blink_format, steady_format = 'yyyy MM dd hh mm', 'yyyy-MM-dd hh:mm'
         self.date_time_label.setText(
-            date_time.toString('yyyy MM dd hh mm' if date_time.time().second() % 2 == 0 else 'yyyy-MM-dd hh:mm'))
+            date_time.toString(blink_format if date_time.time().second() % 2 == 0 else steady_format))
         
         # Update info label (cashier, transaction, closure info)
         self.update_info_label()
@@ -177,7 +182,7 @@ class StatusBar(QStatusBar):
         try:
             pending_qty = getattr(self.app, 'pending_quantity', 1.0)
             if pending_qty and pending_qty != 1.0:
-                info_parts.append(f"x{pending_qty:g}")
+                info_parts.append(local_numbers_in(f"x{pending_qty:g}"))
             else:
                 info_parts.append("x1")
         except Exception:

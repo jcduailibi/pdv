@@ -21,6 +21,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QColor
 
 from core.i18n import tr, tr_value
+from core.locale_format import local_text
 
 
 class DataGrid(QTableWidget):
@@ -32,6 +33,17 @@ class DataGrid(QTableWidget):
     # Columns whose cells hold codes or fixed texts written by the system, not user data
     _CODE_COLUMNS = {"Type", "Status", "Document Type", "Trans. Type", "Active", "Coupon",
                      "Reason", "Description"}
+    # Columns (or fields of "Field"/"Value" grids) shown in the local number/date format
+    _NUMBER_AND_DATE_COLUMNS = {
+        "Date", "Date/Time", "Start Time", "End Time",
+        "Sale Price", "Purchase Price", "Unit Price", "VAT%",
+        "Stock", "Current Stock", "Min Stock", "Max Stock",
+        "Qty", "Available", "Reserved", "Min", "Reorder", "Before", "After",
+        "Total", "Payment", "Change", "Discount", "Surcharge", "Tip",
+        "Total Amount", "Tax Amount", "Payment Total",
+        "Gross Sales", "Net Sales", "Total Tax", "Total Discount", "Total Tip",
+        "Opening Cash", "Closing Cash", "Expected Cash", "Cash Difference",
+    }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -179,14 +191,17 @@ class DataGrid(QTableWidget):
                 self.setItem(row_idx, col_idx, item)
     
     def _display_text(self, row_data, col_idx):
-        """Return the text shown in a cell, translating field labels and stored codes only."""
+        """Return the text shown in a cell; names and other registered texts stay as they are."""
         text = str(row_data[col_idx])
         if self._columns == ["Field", "Value"]:
             if col_idx == 0:
                 return tr(text)
-            return tr_value(text) if row_data[0] in self._CODE_COLUMNS else text
-        column = self._columns[col_idx] if col_idx < len(self._columns) else ""
-        return tr_value(text) if column in self._CODE_COLUMNS else text
+            column = row_data[0]
+        else:
+            column = self._columns[col_idx] if col_idx < len(self._columns) else ""
+        if column in self._CODE_COLUMNS:
+            return tr_value(text)
+        return local_text(text) if column in self._NUMBER_AND_DATE_COLUMNS else text
 
     def add_row(self, row_data):
         """

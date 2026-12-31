@@ -20,6 +20,7 @@ import os
 from PySide6.QtWidgets import QDialog
 from PySide6.QtCore import Qt
 
+from core.locale_format import canonical_field, field_kind, local_field
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -251,7 +252,7 @@ class DynamicDialog(QDialog):
                     textbox_name = getattr(child, 'name', None) or getattr(child, '__name__', None)
                     if textbox_name:
                         field_name = textbox_name.lower()
-                        values[field_name] = child.text()
+                        values[field_name] = canonical_field(child.text(), getattr(child, 'value_kind', ''))
                 
                 for child in content_widget.findChildren(CheckBox):
                     try:
@@ -1267,10 +1268,11 @@ class DynamicDialog(QDialog):
                     except Exception:
                         pass
                 if model_instance:
+                    textbox.value_kind = field_kind(model_instance, field_name)
                     try:
                         value = getattr(model_instance, field_name, None)
                         if value is not None:
-                            textbox.setText(str(value))
+                            textbox.setText(local_field(value, textbox.value_kind))
                     except Exception:
                         pass
 

@@ -26,6 +26,7 @@ from typing import List, Optional, Dict, Any
 from core.logger import get_logger
 
 from core.i18n import tr, tr_value
+from core.locale_format import canonical_number, local_amount, local_quantity
 
 logger = get_logger(__name__)
 
@@ -534,7 +535,7 @@ class SaleList(QWidget):
             self.table_widget.setItem(row_index, self.COL_NAME_OF_PRODUCT, 
                                     QTableWidgetItem(product_name))
             self.table_widget.setItem(row_index, self.COL_UNIT_QUANTITY, 
-                                    QTableWidgetItem(custom_sales_data.unit_quantity))
+                                    QTableWidgetItem(local_quantity(custom_sales_data.unit_quantity)))
             
             # Handle different column displays based on transaction type
             if custom_sales_data.transaction_type == "SUBTOTAL":
@@ -546,11 +547,11 @@ class SaleList(QWidget):
                 self.table_widget.setItem(row_index, self.COL_UNIT, 
                                         QTableWidgetItem(str(custom_sales_data.unit)))
                 self.table_widget.setItem(row_index, self.COL_PRICE, 
-                                        QTableWidgetItem(f"{custom_sales_data.price:.2f}"))
+                                        QTableWidgetItem(local_amount(custom_sales_data.price)))
             
             # Always show the total amount (formatted to 2 decimal places)
             self.table_widget.setItem(row_index, self.COL_TOTAL_AMOUNT, 
-                                    QTableWidgetItem(f"{custom_sales_data.total_amount:.2f}"))
+                                    QTableWidgetItem(local_amount(custom_sales_data.total_amount)))
             
             # Update UI state: select the new row and ensure it's visible
             self.table_widget.selectRow(row_index)
@@ -639,7 +640,7 @@ class SaleList(QWidget):
                 # Update the table display if the row exists
                 if i < self.table_widget.rowCount():
                     self.table_widget.setItem(i, self.COL_TOTAL_AMOUNT, 
-                                            QTableWidgetItem(f"{new_subtotal:.2f}"))
+                                            QTableWidgetItem(local_amount(new_subtotal)))
                     # Ensure subtotal rows don't show price/unit information
                     self.table_widget.setItem(i, self.COL_PRICE, QTableWidgetItem(""))
                     self.table_widget.setItem(i, self.COL_UNIT, QTableWidgetItem(""))
@@ -779,7 +780,7 @@ class SaleList(QWidget):
             try:
                 # Attempt to parse the total amount from each row
                 amount_text = self.table_widget.item(row, self.COL_TOTAL_AMOUNT).text()
-                total += float(amount_text)
+                total += float(canonical_number(amount_text))
             except (ValueError, TypeError, AttributeError):
                 # Skip rows with invalid or missing total values
                 continue
@@ -798,8 +799,8 @@ class SaleList(QWidget):
             # Fallback to reading from table
             product_name = self.table_widget.item(row, self.COL_NAME_OF_PRODUCT).text()
             quantity_text = self.table_widget.item(row, self.COL_UNIT_QUANTITY).text()
-            unit_price = float(self.table_widget.item(row, self.COL_PRICE).text())
-            total = float(self.table_widget.item(row, self.COL_TOTAL_AMOUNT).text())
+            unit_price = float(canonical_number(self.table_widget.item(row, self.COL_PRICE).text()))
+            total = float(canonical_number(self.table_widget.item(row, self.COL_TOTAL_AMOUNT).text()))
             
             return {
                 "name": product_name,

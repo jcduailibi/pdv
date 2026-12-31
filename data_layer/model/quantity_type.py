@@ -16,6 +16,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from decimal import Decimal
+
 from sqlalchemy import Numeric
 from sqlalchemy.types import TypeDecorator
 
@@ -32,6 +34,10 @@ class Quantity(TypeDecorator):
 
     impl = Numeric(precision=15, scale=4)
     cache_ok = True
+
+    @property
+    def python_type(self):
+        return Decimal
 
     def process_bind_param(self, value, dialect):
         return None if value is None else to_quantity(value)
