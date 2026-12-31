@@ -142,8 +142,10 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
             ensure_sample_coupon_welcome_demo,
             ensure_welcome10_demo_campaign_product,
         )
+        from data_layer.db_init_data.cashier import ensure_password_hashes
         from data_layer.db_init_data.forms.closure import ensure_closure_cash_movement_buttons
         from data_layer.db_init_data.forms.customer import ensure_customer_loyalty_points_grid
+        from data_layer.db_init_data.forms.management import ensure_manager_checkbox
         from data_layer.db_init_data.forms.sale import ensure_sale_form_coupon_button
         from data_layer.db_init_data.forms.setting_form import (
             ensure_settings_hub_layout, ensure_store_settings_form, ensure_test_printer_button,
@@ -155,6 +157,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
         from data_layer.model.definition.cashier import Cashier
         _db = Engine()
         with _db.get_session() as _session:
+            ensure_password_hashes(_session)
             ensure_transaction_discount_type_campaign(_session)
             ensure_welcome10_demo_campaign_product(_session)
             ensure_sample_coupon_welcome_demo(_session)
@@ -172,6 +175,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
                 ensure_closure_cash_movement_buttons(_session, _patch_cashier.id)
                 ensure_test_printer_button(_session, _patch_cashier.id)
                 ensure_store_settings_form(_session, _patch_cashier.id)
+                ensure_manager_checkbox(_session, _patch_cashier.id)
         
         # Initialize KeyboardSettingsLoader for virtual keyboard settings
         from user_interface.control.virtual_keyboard.keyboard_settings_loader import KeyboardSettingsLoader

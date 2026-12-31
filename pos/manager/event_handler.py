@@ -30,6 +30,7 @@ from pos.manager.event import (
     ProductEvent,
     CustomerEvent,
     CampaignEvent,
+    PermissionEvent,
 )
 
 from core.logger import get_logger
@@ -39,7 +40,7 @@ logger = get_logger(__name__)
 
 class EventHandler(GeneralEvent, SaleEvent, PaymentEvent, ConfigurationEvent,
                    ServiceEvent, ReportEvent, HardwareEvent, WarehouseEvent,
-                   ClosureEvent, ProductEvent, CustomerEvent, CampaignEvent):
+                   ClosureEvent, ProductEvent, CustomerEvent, CampaignEvent, PermissionEvent):
     """
     Central Event Processing Manager for SaleFlex Point of Sale System.
     
@@ -350,7 +351,7 @@ class EventHandler(GeneralEvent, SaleEvent, PaymentEvent, ConfigurationEvent,
             if event_name in event_handler_map:
                 handler = event_handler_map[event_name]
                 logger.info("[EVENT_DISTRIBUTOR] ✓ Found handler for '%s': %s", event_name, handler)
-                return handler
+                return self._with_permission(event_name, handler)
             
             # Return the default handler if no matching event handler is found
             logger.error("[EVENT_DISTRIBUTOR] ✗ No handler found for '%s', returning default handler", event_name)

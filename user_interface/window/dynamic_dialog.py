@@ -1110,6 +1110,7 @@ class DynamicDialog(QDialog):
         
         if "function" in design_data and design_data["function"]:
             self.sale_list.set_event(self.app.event_distributor(design_data["function"]))
+        self.sale_list.set_delete_permission(lambda: self.app._require_manager("DELETE_ITEM"))
     
     def _create_amount_table(self, design_data):
         """Create an amount table control."""
@@ -1399,15 +1400,13 @@ class DynamicDialog(QDialog):
         if items and isinstance(items, list):
             combo.set_items([str(x) for x in items])
         else:
-            from data_layer.enums import ControlName, EventName
+            from data_layer.enums import ControlName
             name_key = str(design_data.get("name", ""))
             if name_key == ControlName.CASHIER_NAME_LIST.value:
                 try:
                     from data_layer.model import Cashier
-                    cashiers = Cashier.get_all(is_deleted=False)
+                    cashiers = [c for c in Cashier.get_all(is_deleted=False) if c.is_active]
                     labels = [f"{c.user_name} ({c.name} {c.last_name})" for c in cashiers]
-                    if design_data.get("function1") == EventName.LOGIN.value:
-                        labels.append("SUPERVISOR")
                     combo.set_items(labels)
                 except Exception:
                     combo.set_items([])

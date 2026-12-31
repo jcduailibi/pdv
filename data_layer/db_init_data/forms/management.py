@@ -120,7 +120,7 @@ def get_form_data(cashier_id: str) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
-# CASHIER management form
+# CASHIER management form (IS_MANAGER is added by ensure_manager_checkbox)
 # ---------------------------------------------------------------------------
 
 def get_cashier_form_controls(cashier_form, cashier_id: str):
@@ -465,3 +465,39 @@ def update_cashier_panel_parents(cashier_form_controls: list, cashier_panel_chil
         for control in cashier_panel_children:
             if control.parent_name == "CASHIER":
                 control.fk_parent_id = cashier_panel_control.id
+
+
+def ensure_manager_checkbox(session, cashier_id: str) -> None:
+    """Idempotent: add the "Is Manager" field beside "Is Administrator" (new and old databases)."""
+    from data_layer.model.definition.form import Form
+
+    form = session.query(Form).filter(Form.name == FormName.CASHIER.name).first()
+    if not form:
+        return
+    controls = {c.name: c for c in session.query(FormControl).filter(FormControl.fk_form_id == form.id)}
+    admin = controls.get("IS_ADMINISTRATOR")
+    if admin is None or "IS_MANAGER" in controls:
+        return
+    common = dict(
+        fk_form_id=form.id,
+        fk_parent_id=admin.fk_parent_id,
+        parent_name=admin.parent_name,
+        form_control_function1=EventName.NONE.value,
+        height=admin.height,
+        location_y=admin.location_y,
+        font="Tahoma",
+        font_size=12,
+        fk_cashier_create_id=cashier_id,
+        fk_cashier_update_id=cashier_id,
+    )
+    session.add(FormControl(
+        name="LBL_IS_MANAGER", type_no=8, type="LABEL", width=150, location_x=320,
+        caption1="Is Manager:", text_alignment="RIGHT", input_type="ALPHANUMERIC",
+        fore_color="0xFFFFFF", **common,
+    ))
+    session.add(FormControl(
+        name="IS_MANAGER", type_no=11, type="CHECKBOX", width=80, location_x=480,
+        caption1="", tool_tip="Is Manager", input_type="BOOLEAN",
+        back_color="0xFFFFFF", fore_color="0x000000", **common,
+    ))
+    session.commit()

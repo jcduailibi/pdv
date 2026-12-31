@@ -243,6 +243,7 @@ class SaleList(QWidget):
         self.event_func = None
         
         # Store pending action context so the event handler can sync business logic
+        self.may_delete = lambda: True
         self.last_action: str = None        # "REPEAT" or "DELETE"
         self.last_action_data: SalesData = None  # The SalesData row that was acted on
         
@@ -385,7 +386,11 @@ class SaleList(QWidget):
                      Function signature should be: func(row_index, action_string)
         """
         self.event_func = function
-        
+
+    def set_delete_permission(self, function):
+        """Set a function that returns True when the user may delete an item."""
+        self.may_delete = function
+
     def on_item_clicked(self, item):
         """
         Handle table item click events by showing the action popup dialog.
@@ -413,7 +418,9 @@ class SaleList(QWidget):
         
         # Process the selected action internally
         if result == QDialog.Accepted and popup.action:
-            if popup.action == "DELETE":
+            if popup.action == "DELETE" and not self.may_delete():
+                pass
+            elif popup.action == "DELETE":
                 # Store action context before visual update so event handler can sync DB
                 self.last_action = "DELETE"
                 self.last_action_data = (

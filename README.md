@@ -101,12 +101,13 @@ pip install -r requirements.txt
 python saleflex.py
 ```
 
-**Default login credentials:**
+**First login:** choose `admin`, leave the password empty and press LOGIN to create the administrator password. Add the other users in Cashier Management:
 
-| Username | Password | Role |
-|----------|----------|------|
-| `admin` | `admin` | Administrator |
-| `jdoe` | `1234` | Standard cashier |
+| Role | Access |
+|------|--------|
+| Cashier | Sales, payments and own password. Cancellations, discounts, cash in/out, closure and product or stock changes ask for a manager password |
+| Manager | All of the above without asking |
+| Administrator | Also settings, campaigns and users |
 
 > **Requirements:** Python 3.13+ - PySide6 6.11+ - SQLAlchemy 2.0+ - Windows or Linux
 

@@ -54,7 +54,8 @@ installation secure:
 
 ### Access Control
 
-- Change default cashier credentials immediately after installation.
+- There is no default password: the first login as `admin` creates it. Do this right after installation.
+- Passwords are stored as salted scrypt hashes. A lost password cannot be recovered; another administrator sets a new one.
 - Use strong passwords for manager and administrator accounts.
 - Enable OS-level screen lock and auto-logout on POS terminals.
 - Limit physical access to POS hardware.

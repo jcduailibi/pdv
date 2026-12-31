@@ -19,6 +19,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 import os
 from PySide6.QtWidgets import QMainWindow
 
+from core.i18n import tr
 from core.locale_format import canonical_field, field_kind, local_field
 from core.logger import get_logger
 
@@ -512,6 +513,7 @@ class BaseWindow(QMainWindow):
         # Set the event handler if specified
         if "function" in design_data:
             self.sale_list.set_event(self.app.event_distributor(design_data["function"]))
+        self.sale_list.set_delete_permission(lambda: self.app._require_manager("DELETE_ITEM"))
 
     def _create_amount_table(self, design_data):
         # Ensure amount table has appropriate dimensions
@@ -693,7 +695,10 @@ class BaseWindow(QMainWindow):
                     textbox.value_kind = field_kind(model_instance, field_name)
                     try:
                         value = getattr(model_instance, field_name, None)
-                        if value is not None:
+                        if model_class_name == "Cashier" and field_name == "password":
+                            if value:
+                                textbox.setPlaceholderText(tr("Leave empty to keep the password"))
+                        elif value is not None:
                             # Convert to string for textbox
                             textbox.setText(local_field(value, textbox.value_kind))
                             logger.debug("[LOAD_DATA] Loaded %s = %s into textbox '%s' (panel: %s, model: %s)", field_name, value, textbox_name, panel_name, model_class_name)
@@ -791,7 +796,7 @@ class BaseWindow(QMainWindow):
                     if logged_in_cashier and hasattr(logged_in_cashier, 'unwrap'):
                         logged_in_cashier = logged_in_cashier.unwrap()
                     is_logged_in_admin = getattr(logged_in_cashier, 'is_administrator', False) if logged_in_cashier else False
-                    if not is_logged_in_admin and field_name in ('is_administrator', 'is_active'):
+                    if not is_logged_in_admin and field_name in ('is_administrator', 'is_manager', 'is_active'):
                         checkbox.setEnabled(False)
 
     def _create_combobox(self, design_data):
@@ -823,18 +828,15 @@ class BaseWindow(QMainWindow):
             combo.set_items([str(x) for x in items])
         else:
             # Auto-populate by known names (e.g., CASHIER_NAME_LIST)
-            from data_layer.enums import ControlName, EventName
+            from data_layer.enums import ControlName
             name_key = str(design_data.get("name", ""))
             
             if name_key == ControlName.CASHIER_NAME_LIST.value:
                 try:
                     from data_layer.model import Cashier
-                    cashiers = Cashier.get_all(is_deleted=False)
+                    cashiers = [c for c in Cashier.get_all(is_deleted=False) if c.is_active]
                     # Format: "username (name lastname)" for better identification
                     labels = [f"{c.user_name} ({c.name} {c.last_name})" for c in cashiers]
-                    # Add SUPERVISOR option if function1 is LOGIN event
-                    if design_data.get("function1") == EventName.LOGIN.value:
-                        labels.append("SUPERVISOR")
                     combo.set_items(labels)
                 except Exception:
                     combo.set_items([])

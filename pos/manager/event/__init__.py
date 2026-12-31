@@ -28,3 +28,4 @@ from .closure import ClosureEvent
 from .product import ProductEvent
 from .customer import CustomerEvent
 from .campaign import CampaignEvent
+from .permission import PermissionEvent

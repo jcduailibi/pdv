@@ -18,8 +18,10 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from sqlalchemy import Column, Integer, String, Boolean, DateTime, UUID
 from sqlalchemy.sql import func
+from sqlalchemy.orm import validates
 from uuid import uuid4
 
+from core.passwords import hash_password, is_hashed
 from data_layer.model.crud_model import Model
 from data_layer.model.crud_model import CRUD
 from data_layer.model.mixins import SoftDeleteMixin
@@ -49,7 +51,7 @@ class Cashier(Model, CRUD, SoftDeleteMixin):
     user_name = Column(String(50), unique=True, nullable=False)
     name = Column(String(50), nullable=False)
     last_name = Column(String(50), nullable=False)
-    password = Column(String(50), nullable=False)
+    password = Column(String(255), nullable=False)  # scrypt hash; empty until the first login
     identity_number = Column(String(24), nullable=False)
     description = Column(String(100), nullable=False)
     is_administrator = Column(Boolean, default=False)
@@ -58,6 +60,11 @@ class Cashier(Model, CRUD, SoftDeleteMixin):
     created_at = Column(DateTime, server_default=func.now())
     login_at = Column(DateTime, server_default=func.now())
     updated_at = Column(DateTime, server_default=func.now())
+
+    @validates("password")
+    def _hash_password(self, _key, value):
+        """Whatever is assigned, only a hash is ever stored."""
+        return hash_password(value) if value and not is_hashed(value) else value
 
     def __repr__(self):
         return f"<Cashier(name='{self.name}', last_name='{self.last_name}', user_name='{self.user_name}', no='{self.no}')>"

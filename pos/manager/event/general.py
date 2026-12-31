@@ -21,7 +21,6 @@ from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
 from data_layer.enums import FormName, ControlName
-from data_layer import Cashier
 
 
 
@@ -122,130 +121,27 @@ class GeneralEvent:
                     logger.info("[LOGIN] ✓ Found CASHIER_NAME_LIST, selected value: '%s'", user_name_from_combo)
                     break
         
-        # If no COMBOBOX, get username from TEXTBOX
-        user_name_from_textbox = ""
-        password = ""
-        logger.debug("[LOGIN] Getting textbox values...")
         textbox_values = self.interface.window.get_textbox_values()
-        logger.debug("[LOGIN] Textbox values: %s", textbox_values)
-        
-        for key, value in textbox_values.items():
-            if key == "user_name":
-                user_name_from_textbox = value
-                logger.debug("[LOGIN] Found username textbox: '%s'", value)
-            elif key == "PASSWORD":  # Changed from "password" to "PASSWORD"
-                password = value
-                logger.debug("[LOGIN] Found password textbox: '%s'", value)
-        
-        # Determine which username source to use
-        logger.debug("[LOGIN] has_combobox: %s, user_name_from_combo: '%s'", has_combobox, user_name_from_combo)
-        logger.debug("[LOGIN] user_name_from_textbox: '%s', password: '%s'", user_name_from_textbox, password)
-        
-        if has_combobox and user_name_from_combo:
-            # COMBOBOX mode: Parse "username (name lastname)" format
-            selected_cashier = user_name_from_combo
-            
-            # Handle SUPERVISOR login
-            if selected_cashier.upper() == "SUPERVISOR":
-                if password == "admin":
-                    # Try to find admin user from pos_data first (avoids database read)
-                    all_cashiers = self.pos_data.get("Cashier", [])
-                    admin_cashiers = [c for c in all_cashiers if c.user_name == "admin" and not c.is_deleted]
-                    
-                    if admin_cashiers:
-                        cashier = admin_cashiers[0]
-                    else:
-                        # Admin not found in cache, create new one
-                        cashier = Cashier(
-                            no=0,
-                            user_name="admin",
-                            name="SUPERVISOR",
-                            last_name="",
-                            password="admin",
-                            identity_number="",
-                            description="System Administrator",
-                            is_active=True,
-                            is_administrator=True
-                        )
-                        cashier.save()
-                        # Update pos_data cache after creating new cashier
-                        self.update_pos_data_cache(cashier)
-                    
-                    # Set cashier_data after successful login
-                    self.cashier_data = cashier
-                    self.login_succeed = True
-                    self._navigate_after_login()
-                    return True
-                else:
-                    return False
-            
-            # Parse cashier username (format: "username (name lastname)")
-            # Extract username from before the opening parenthesis
-            if " (" in selected_cashier:
-                user_name = selected_cashier.split(" (")[0].strip()
-            else:
-                # Fallback: treat entire string as username
-                user_name = selected_cashier.strip()
-            
-            if not user_name:
-                return False
-            
-            # Find cashier by username and password from pos_data (avoids database read)
-            all_cashiers = self.pos_data.get("Cashier", [])
-            cashiers = [c for c in all_cashiers 
-                        if c.user_name == user_name 
-                        and c.password == password 
-                        and not c.is_deleted]
-        
+        password = textbox_values.get("PASSWORD", "")
+
+        if has_combobox:
+            # Format of the list: "username (name lastname)"
+            user_name = user_name_from_combo.split(" (")[0].strip()
         else:
-            # TEXTBOX mode: Use user_name directly
-            if not user_name_from_textbox:
-                return False
-            
-            # Handle admin login with default credentials
-            if user_name_from_textbox.lower() == "admin" and password == "admin":
-                # Try to find admin user from pos_data first (avoids database read)
-                all_cashiers = self.pos_data.get("Cashier", [])
-                admin_cashiers = [c for c in all_cashiers if c.user_name == "admin" and not c.is_deleted]
-                
-                if admin_cashiers:
-                    cashier = admin_cashiers[0]
-                else:
-                    # Admin not found in cache, create new one
-                    cashier = Cashier(
-                        no=0,
-                        user_name="admin",
-                        name="Admin",
-                        last_name="User",
-                        password="admin",
-                        identity_number="",
-                        description="System Administrator",
-                        is_active=True,
-                        is_administrator=True
-                    )
-                    cashier.save()
-                    # Update pos_data cache after creating new cashier
-                    self.update_pos_data_cache(cashier)
-                
-                # Set cashier_data after successful login
-                self.cashier_data = cashier
-                self.login_succeed = True
-                self._navigate_after_login()
-                return True
-            
-            # Find cashier by user_name and password from pos_data (avoids database read)
-            all_cashiers = self.pos_data.get("Cashier", [])
-            cashiers = [c for c in all_cashiers 
-                        if c.user_name == user_name_from_textbox.lower() 
-                        and c.password == password 
-                        and not c.is_deleted]
-        
-        # Validate credentials
-        if not cashiers or len(cashiers) == 0:
+            user_name = textbox_values.get("user_name", "").strip()
+        if not user_name:
             return False
-        
-        # Login successful - set cashier_data
-        self.cashier_data = cashiers[0]
+
+        # All lookups use pos_data (avoids database read)
+        cashier = next(
+            (c for c in self.pos_data.get("Cashier", [])
+             if c.user_name.casefold() == user_name.casefold() and c.is_active and not c.is_deleted),
+            None,
+        )
+        if cashier is None or not self._check_login_password(cashier, password):
+            return False
+
+        self.cashier_data = cashier
         self.login_succeed = True
         
         # Create document_data immediately after login so StatusBar can display it
@@ -260,6 +156,54 @@ class GeneralEvent:
         self._navigate_after_login()
         return True
     
+    def _check_login_password(self, cashier, password) -> bool:
+        """
+        Check the password of a login, asking for a new one when needed.
+
+        The first administrator has no password and creates it here. A password that is
+        too weak (such as those of old default users) must be replaced before going on.
+        """
+        from core.passwords import password_problem, verify_password
+        from user_interface.form.password_dialog import PasswordDialog
+
+        if cashier.password:
+            if not password.strip():
+                return False  # choosing a name in the list also triggers the login
+            if not verify_password(password, cashier.password):
+                logger.warning("[LOGIN] Wrong password for '%s'", cashier.user_name)
+                self._warn_not_saved("Login refused", "Wrong password.")
+                self._clear_password_textbox()
+                return False
+            if not password_problem(password, cashier.user_name):
+                return True
+        elif not cashier.is_administrator:
+            self._warn_not_saved("Login refused", "This user has no password. Ask an administrator to set one.")
+            return False
+
+        new_password = PasswordDialog.ask_new_password(self.interface.window, cashier.user_name)
+        if new_password is None:
+            self._clear_password_textbox()
+            return False
+        old_password = cashier.password
+        try:
+            cashier.password = new_password
+            cashier.save()
+        except Exception as e:
+            cashier.password = old_password
+            logger.error("[LOGIN] Could not save the new password: %s", e)
+            self._warn_not_saved("Nothing was saved", "Check the data and try again. If it happens again, see the log file.")
+            return False
+        logger.info("[LOGIN] New password created by '%s'", cashier.user_name)
+        return True
+
+    def _clear_password_textbox(self):
+        from user_interface.control import TextBox
+
+        for textbox in self.interface.window.findChildren(TextBox):
+            if getattr(textbox, "name", "") == ControlName.PASSWORD.value:
+                textbox.clear()
+                textbox.setFocus()
+
     def _navigate_after_login(self):
         """
         Navigate to the appropriate form after successful login.
@@ -599,6 +543,10 @@ class GeneralEvent:
                 logger.warning("[SAVE_CHANGES] ⚠ Forms with SAVE button must have at least one PANEL")
                 return False
             
+            # A cashier may only save their own record (password); the rest is for administrators
+            if any(name != "CASHIER" for name in panels) and not self._require_administrator():
+                return False
+
             # Convert every panel first, so that nothing is saved while a field is invalid
             pending = []
             invalid_fields = []
@@ -636,6 +584,11 @@ class GeneralEvent:
                 for field_name, field_value in textbox_values.items():
                     if not hasattr(model_instance, field_name):
                         continue
+                    if model_class_name == "Cashier":
+                        if field_name == "password" and not field_value.strip():
+                            continue  # empty: keep the current password
+                        if field_name != "password" and not self._is_administrator():
+                            continue
                     old_value = getattr(model_instance, field_name, None)
                     try:
                         new_value = self._convert_field_value(
@@ -647,6 +600,11 @@ class GeneralEvent:
                         continue
                     if old_value != new_value:
                         changes[field_name] = new_value
+                if model_class_name == "Cashier" and not invalid_fields:
+                    problem = self._cashier_problem(model_instance, changes)
+                    if problem:
+                        self._warn_not_saved("Nothing was saved", problem)
+                        return False
                 pending.append((model_class_name, model_instance, changes))
 
             if invalid_fields:
@@ -688,6 +646,41 @@ class GeneralEvent:
                 "Check the data and try again. If it happens again, see the log file.",
             )
             return False
+
+    def _cashier_problem(self, cashier, changes) -> str:
+        """Return why the changes of a user cannot be saved, or "" when they can."""
+        from core.passwords import password_problem
+        from data_layer.model import Cashier as CashierModel
+
+        def after(field):
+            return changes[field] if field in changes else getattr(cashier, field, None)
+
+        if not self._is_administrator() and cashier.id != self.cashier_data.id:
+            return "Only administrators can use this function."
+        user_name = after("user_name") or ""
+        if not user_name or not after("name"):
+            return "Fill in the username and the name."
+        if " (" in user_name:
+            return "The username cannot have parentheses."
+        if "password" in changes:
+            problem = password_problem(changes["password"], user_name)
+            if problem:
+                return problem
+        elif not after("password") and not after("is_administrator"):
+            return "Create a password for this user."
+
+        others = [
+            c for c in CashierModel.get_all() + CashierModel.get_all(is_deleted=True) if c.id != cashier.id
+        ]
+        if any(c.user_name.casefold() == user_name.casefold() for c in others):
+            return "Another user already has this username."
+        if any(c.no == after("no") for c in others):
+            return "Another user already has this number."
+        if not (after("is_administrator") and after("is_active")) and not any(
+            c.is_administrator and c.is_active and c.password and not c.is_deleted for c in others
+        ):
+            return "At least one active administrator is needed."
+        return ""
 
     @staticmethod
     def _convert_field_value(column, text, old_value):
@@ -1244,7 +1237,11 @@ class GeneralEvent:
 
         from data_layer.model import Cashier as CashierModel
         from data_layer.enums import ControlName
-        new_cashier = CashierModel(no=0, is_administrator=False, is_active=False)
+        # Numbers of deleted users are still taken in the database
+        next_no = max(
+            (c.no for c in CashierModel.get_all() + CashierModel.get_all(is_deleted=True)), default=0
+        ) + 1
+        new_cashier = CashierModel(no=next_no, is_administrator=False, is_active=True)
         self._editing_cashier = new_cashier
         self._is_adding_new_cashier = True
 
@@ -1264,15 +1261,13 @@ class GeneralEvent:
                     for child in content.findChildren(TextBox):
                         field = getattr(child, 'name', '').lower()
                         if field == 'no':
-                            child.setText('0')
-                        elif field in ('is_administrator', 'is_active'):
-                            child.setText('False')
+                            child.setText(str(next_no))
                         else:
                             child.clear()
+                            child.setPlaceholderText("")
                     for child in content.findChildren(CheckBox):
                         field = getattr(child, 'name', '').lower()
-                        if field in ('is_administrator', 'is_active'):
-                            child.setChecked(False)
+                        child.setChecked(field == 'is_active')
 
                     # 2. Hide CASHIER_MGMT_LIST combobox (inside panel)
                     for child in content.findChildren(ComboBox):

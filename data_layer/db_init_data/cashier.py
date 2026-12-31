@@ -16,6 +16,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from sqlalchemy import text
+
+from core.passwords import hash_password, is_hashed
 from data_layer.model import Cashier
 
 
@@ -25,45 +28,38 @@ logger = get_logger(__name__)
 
 def _insert_admin_cashier(session) -> Cashier:
     """
-    Insert default cashiers if not exists.
-    Creates admin user and a standard cashier for initial setup.
+    Insert the first administrator if not exists.
+
+    It has no password: whoever logs in first creates it. Other users are added
+    in the cashier management screen.
     """
-    admin_exists = session.query(Cashier).filter_by(user_name="admin").first()
-    if not admin_exists:
+    admin_cashier = session.query(Cashier).filter_by(user_name="admin").first()
+    if not admin_cashier:
         admin_cashier = Cashier(
             no=1,
             user_name="admin",
-            name="Ferhat",
-            last_name="Mousavi",
-            password="admin",  # TODO: Should be hashed in real application
-            identity_number="A00001",
+            name="Admin",
+            last_name="",
+            password="",
+            identity_number="",
             description="System administrator",
             is_administrator=True,
-            is_manager=False,
             is_active=True
         )
         session.add(admin_cashier)
         session.flush()  # To get the ID
-        logger.info("✓ Default cashier 'Ferhat Mousavi' added (password: admin)")
-    else:
-        admin_cashier = admin_exists
-
-    cashier_exists = session.query(Cashier).filter_by(user_name="jdoe").first()
-    if not cashier_exists:
-        standard_cashier = Cashier(
-            no=2,
-            user_name="jdoe",
-            name="John",
-            last_name="Doe",
-            password="1234",
-            identity_number="C00002",
-            description="Standard cashier",
-            is_administrator=False,
-            is_manager=False,
-            is_active=True
-        )
-        session.add(standard_cashier)
-        session.flush()
-        logger.info("✓ Default cashier 'John Doe' added (password: 1234)")
-
+        logger.info("✓ Administrator 'admin' added (password is created at the first login)")
     return admin_cashier
+
+
+def ensure_password_hashes(session) -> None:
+    """Idempotent: replace passwords stored as plain text (old databases, OFFICE) by their hash."""
+    plain = [c for c in session.query(Cashier).all() if c.password and not is_hashed(c.password)]
+    if not plain:
+        return
+    if session.get_bind().dialect.name == "sqlite":
+        session.execute(text("PRAGMA secure_delete = ON"))  # do not leave the old text in the file
+    for cashier in plain:
+        cashier.password = hash_password(cashier.password)
+    session.commit()
+    logger.info("✓ %s password(s) are now stored as hashes", len(plain))

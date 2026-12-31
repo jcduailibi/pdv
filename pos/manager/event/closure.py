@@ -80,9 +80,9 @@ class ClosureEvent:
         Handle end-of-day closure operation.
 
         When the CLOSURE button is pressed:
-        1. Verifies the cashier is authorized (administrator) for closure.
-        2. If not authorized, shows an error via MessageForm and stops.
-        3. If authorized, reads the current ClosureNumber from transaction_sequence,
+        1. The event distributor has already checked the permission (see PermissionEvent).
+        2. Verifies that a cashier is logged in.
+        3. Reads the current ClosureNumber from transaction_sequence,
            aggregates all transactions with that closure_number from transaction_head
            and related tables (payments, taxes, discounts, departments, tips, etc.),
            creates a Closure record and all summary records (VAT, tip, discount,
@@ -107,13 +107,6 @@ class ClosureEvent:
                 self._show_closure_error("No cashier", "No current cashier found.")
                 return False
 
-            # Only administrators are allowed to perform closure
-            if not getattr(self.cashier_data, "is_administrator", False):
-                self._show_closure_error(
-                    "Not authorized",
-                    "Only authorized cashiers (administrators) can perform closure.",
-                )
-                return False
             logger.debug("[CLOSURE] Login succeeded and cashier data is set.")
             # Get current closure number from transaction_sequence
             current_closure_number = self._get_sequence_value("ClosureNumber")
