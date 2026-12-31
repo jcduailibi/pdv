@@ -40,7 +40,7 @@ MANAGER_EVENTS = frozenset(event.name for event in (
 # Only an administrator who is logged in.
 ADMIN_EVENTS = frozenset(event.name for event in (
     EventName.CONFIG, EventName.SETTING_FORM, EventName.POS_SETTINGS_FORM,
-    EventName.STORE_SETTINGS_FORM, EventName.LOYALTY_SETTINGS_FORM, EventName.TEST_PRINTER,
+    EventName.STORE_SETTINGS_FORM, EventName.LOYALTY_SETTINGS_FORM, EventName.TEST_PRINTER, EventName.BACKUP,
     EventName.CAMPAIGN_LIST_FORM, EventName.CAMPAIGN_DETAIL, EventName.CAMPAIGN_DETAIL_SAVE,
     EventName.ADD_NEW_CASHIER,
 )) | frozenset(event.name for event in EventName if event.name.startswith(("SET_", "SERVICE_")))

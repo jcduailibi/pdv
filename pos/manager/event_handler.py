@@ -31,6 +31,7 @@ from pos.manager.event import (
     CustomerEvent,
     CampaignEvent,
     PermissionEvent,
+    BackupEvent,
 )
 
 from core.logger import get_logger
@@ -40,7 +41,8 @@ logger = get_logger(__name__)
 
 class EventHandler(GeneralEvent, SaleEvent, PaymentEvent, ConfigurationEvent,
                    ServiceEvent, ReportEvent, HardwareEvent, WarehouseEvent,
-                   ClosureEvent, ProductEvent, CustomerEvent, CampaignEvent, PermissionEvent):
+                   ClosureEvent, ProductEvent, CustomerEvent, CampaignEvent, PermissionEvent,
+                   BackupEvent):
     """
     Central Event Processing Manager for SaleFlex Point of Sale System.
     
@@ -252,6 +254,7 @@ class EventHandler(GeneralEvent, SaleEvent, PaymentEvent, ConfigurationEvent,
                 # Configuration Events - From ConfigurationEvent
                 EventName.SET_DISPLAY_BRIGHTNESS.name: self._set_display_brightness_event,
                 EventName.TEST_PRINTER.name: self._test_printer_event,
+                EventName.BACKUP.name: self._backup_event,
                 EventName.SET_PRINTER_INTENSITY.name: self._set_printer_intensity_event,
                 EventName.SET_CASHIER.name: self._set_cashier_event,
                 EventName.SET_SUPERVISOR.name: self._set_supervisor_event,

@@ -76,6 +76,7 @@ class PosSettings(Model, CRUD, AuditMixin, SoftDeleteMixin):
     device_operation_system = Column(String(100), nullable=True)
     force_to_work_online = Column(Boolean, nullable=False, default=False)
     plu_update_no = Column(Integer, nullable=False, default=0)
+    backup_folder = Column(String(250), nullable=True)
     fk_default_country_id = Column(UUID, ForeignKey("country.id"), nullable=True)
     fk_current_currency_id = Column(UUID, ForeignKey("currency.id"), nullable=True)  # Foreign key to Currency
     fk_working_currency_id = Column(UUID, ForeignKey("currency.id"), nullable=True)  # Foreign key to Currency (working currency)

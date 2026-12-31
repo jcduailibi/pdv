@@ -114,13 +114,18 @@ def _ensure_cashier_schema(temp_engine: Engine) -> None:
             )
 
 
-def _ensure_store_schema(temp_engine: Engine) -> None:
-    """Add the store columns printed on the receipt to databases created without them."""
+def _ensure_added_columns(temp_engine: Engine) -> None:
+    """Add the columns that databases created by older versions do not have."""
+    added = {
+        "store": (("tax_id", "VARCHAR(20)"), ("city_name", "VARCHAR(100)")),
+        "pos_settings": (("backup_folder", "VARCHAR(250)"),),
+    }
     with temp_engine.engine.begin() as connection:
-        columns = {row[1] for row in connection.exec_driver_sql("PRAGMA table_info(store)").fetchall()}
-        for name, sql_type in (("tax_id", "VARCHAR(20)"), ("city_name", "VARCHAR(100)")):
-            if columns and name not in columns:
-                connection.exec_driver_sql(f"ALTER TABLE store ADD COLUMN {name} {sql_type}")
+        for table, new_columns in added.items():
+            columns = {row[1] for row in connection.exec_driver_sql(f"PRAGMA table_info({table})").fetchall()}
+            for name, sql_type in new_columns:
+                if columns and name not in columns:
+                    connection.exec_driver_sql(f"ALTER TABLE {table} ADD COLUMN {name} {sql_type}")
 
 
 def _is_new_database() -> bool:
@@ -204,7 +209,7 @@ def init_db():
         logger.debug("Creating database tables...")
         metadata.create_all(bind=temp_engine.engine)
         _ensure_cashier_schema(temp_engine)
-        _ensure_store_schema(temp_engine)
+        _ensure_added_columns(temp_engine)
         _ensure_office_push_queue_schema(temp_engine)
         logger.info("✓ Tables created successfully")
 
@@ -258,7 +263,7 @@ def create_tables():
         logger.debug("Creating database tables...")
         metadata.create_all(bind=temp_engine.engine)
         _ensure_cashier_schema(temp_engine)
-        _ensure_store_schema(temp_engine)
+        _ensure_added_columns(temp_engine)
         _ensure_office_push_queue_schema(temp_engine)
         logger.info("✓ Tables created successfully")
         

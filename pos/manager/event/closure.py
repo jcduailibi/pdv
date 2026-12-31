@@ -259,6 +259,7 @@ class ClosureEvent:
 
             # Print closure Z-report
             self._print_closure_report(closure, totals, base_currency_id)
+            self._start_backup()
 
             self._show_closure_success(current_closure_number)
             return True

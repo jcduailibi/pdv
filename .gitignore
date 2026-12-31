@@ -59,6 +59,8 @@ coverage.xml
 *.log
 local_settings.py
 *.sqlite3
+*.partial
+/backups/
 *.sqlite3-journal
 
 # Flask stuff:

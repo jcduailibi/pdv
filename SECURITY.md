@@ -50,7 +50,9 @@ installation secure:
 - Use a strong, unique password for any network database (PostgreSQL / MySQL).
 - Grant the POS application only the minimum required database privileges.
 - Enable TLS/SSL for database connections on remote servers.
-- Perform regular encrypted backups of the database.
+- The SQLite database is copied at every closure to `backups` and to the folder chosen in POS settings; the last 30 copies are kept. They hold customer data: protect that folder.
+- To restore, close the program, keep the current `pos.sqlite3` under another name and copy the backup in its place as `pos.sqlite3`.
+- Perform regular encrypted backups of any network database.
 
 ### Access Control
 

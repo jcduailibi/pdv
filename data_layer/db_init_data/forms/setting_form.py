@@ -639,41 +639,44 @@ def ensure_settings_hub_layout(session, cashier_id: str) -> None:
     session.commit()
 
 
-def ensure_test_printer_button(session, cashier_id: str) -> None:
-    """Idempotent: add the TEST PRINTER button to the POS settings form (new and old databases)."""
+def ensure_pos_settings_buttons(session, cashier_id: str) -> None:
+    """Idempotent: add the TEST PRINTER and BACKUP buttons to the POS settings form (new and old databases)."""
     from data_layer.model.definition.form import Form
 
     pos_form = session.query(Form).filter(Form.name == FormName.POS_SETTINGS.name).first()
     if not pos_form:
         return
-    exists = session.query(FormControl.id).filter(
-        FormControl.fk_form_id == pos_form.id, FormControl.name == EventName.TEST_PRINTER.value
-    ).first()
-    if exists:
-        return
-    session.add(FormControl(
-        fk_form_id=pos_form.id,
-        name=EventName.TEST_PRINTER.value,
-        form_control_function1=EventName.TEST_PRINTER.value,
-        type_no=1,
-        type="BUTTON",
-        width=340,
-        height=99,
-        location_x=12,
-        location_y=630,
-        caption1="TEST PRINTER",
-        text_alignment="CENTER",
-        character_casing="UPPER",
-        font="Tahoma",
-        tool_tip="Print a test page on the receipt printer",
-        font_auto_height=False,
-        font_size=14,
-        input_type="ALPHANUMERIC",
-        back_color="0x5D4037",
-        fore_color="0xFFFFFF",
-        fk_cashier_create_id=cashier_id,
-        fk_cashier_update_id=cashier_id,
-    ))
+    for event, caption, tip, color, x in (
+        (EventName.TEST_PRINTER, "TEST PRINTER", "Print a test page on the receipt printer", "0x5D4037", 12),
+        (EventName.BACKUP, "BACKUP", "Choose the backup folder and copy the database now", "0x00695C", 365),
+    ):
+        if session.query(FormControl.id).filter(
+            FormControl.fk_form_id == pos_form.id, FormControl.name == event.value
+        ).first():
+            continue
+        session.add(FormControl(
+            fk_form_id=pos_form.id,
+            name=event.value,
+            form_control_function1=event.value,
+            type_no=1,
+            type="BUTTON",
+            width=340,
+            height=99,
+            location_x=x,
+            location_y=630,
+            caption1=caption,
+            text_alignment="CENTER",
+            character_casing="UPPER",
+            font="Tahoma",
+            tool_tip=tip,
+            font_auto_height=False,
+            font_size=14,
+            input_type="ALPHANUMERIC",
+            back_color=color,
+            fore_color="0xFFFFFF",
+            fk_cashier_create_id=cashier_id,
+            fk_cashier_update_id=cashier_id,
+        ))
     session.commit()
 
 

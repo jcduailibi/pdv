@@ -148,7 +148,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
         from data_layer.db_init_data.forms.management import ensure_manager_checkbox
         from data_layer.db_init_data.forms.sale import ensure_sale_form_coupon_button
         from data_layer.db_init_data.forms.setting_form import (
-            ensure_settings_hub_layout, ensure_store_settings_form, ensure_test_printer_button,
+            ensure_pos_settings_buttons, ensure_settings_hub_layout, ensure_store_settings_form,
         )
         from data_layer.db_init_data.forms.campaign_management import ensure_campaign_management_forms
         from data_layer.db_init_data.transaction_discount_type import ensure_transaction_discount_type_campaign
@@ -173,7 +173,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
             if _patch_cashier:
                 ensure_campaign_management_forms(_session, _patch_cashier.id)
                 ensure_closure_cash_movement_buttons(_session, _patch_cashier.id)
-                ensure_test_printer_button(_session, _patch_cashier.id)
+                ensure_pos_settings_buttons(_session, _patch_cashier.id)
                 ensure_store_settings_form(_session, _patch_cashier.id)
                 ensure_manager_checkbox(_session, _patch_cashier.id)
         
