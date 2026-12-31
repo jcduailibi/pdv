@@ -16,6 +16,8 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+import math
+
 from PySide6.QtCore import Qt, QRect
 from PySide6.QtGui import QGuiApplication, QFont, QShortcut, QKeySequence
 from PySide6.QtWidgets import (
@@ -31,7 +33,8 @@ from core.locale_format import canonical_number, decimal_separator
 
 class DiscountInputDialog(QDialog):
     """
-    Modal dialog for entering a discount or markup value (percentage or fixed amount).
+    Modal dialog for entering a discount or markup value (percentage or fixed amount),
+    or the cash counted in the drawer at the end-of-day closure.
 
     Uses an editable TextBox with an embedded numpad for touch entry. The window
     VirtualKeyboard is intentionally not attached so focus does not open the on-screen
@@ -42,6 +45,7 @@ class DiscountInputDialog(QDialog):
     MODE_DISCOUNT_AMOUNT = "DISCOUNT_AMOUNT"
     MODE_MARKUP_PERCENT = "MARKUP_PERCENT"
     MODE_MARKUP_AMOUNT = "MARKUP_AMOUNT"
+    MODE_CASH_COUNT = "CASH_COUNT"
 
     _W = 440
     _H = 520
@@ -88,6 +92,9 @@ class DiscountInputDialog(QDialog):
         elif self.mode == self.MODE_MARKUP_PERCENT:
             header.setStyleSheet("background-color: #00695C;")
             title_text = "MARKUP BY PERCENTAGE  (%)"
+        elif self.mode == self.MODE_CASH_COUNT:
+            header.setStyleSheet("background-color: #1565C0;")
+            title_text = "CASH COUNT"
         else:
             header.setStyleSheet("background-color: #1565C0;")
             title_text = "MARKUP BY AMOUNT"
@@ -116,6 +123,8 @@ class DiscountInputDialog(QDialog):
 
         if "PERCENT" in self.mode:
             range_text = "Enter percentage: 1 % – 100 %"
+        elif self.mode == self.MODE_CASH_COUNT:
+            range_text = "Enter 0 if the drawer is empty."
         else:
             fmt = f"0.{'0' * self.decimal_places}"
             max_fmt = f"{self.max_value:.{self.decimal_places}f}"
@@ -264,6 +273,8 @@ class DiscountInputDialog(QDialog):
 
         try:
             value = float(canonical_number(text))
+            if not math.isfinite(value):
+                raise ValueError(text)
         except ValueError:
             self._show_error("Invalid number.")
             return
@@ -273,7 +284,7 @@ class DiscountInputDialog(QDialog):
                 self._show_error("Percentage must be between 1 % and 100 %.")
                 return
         else:
-            min_val = 10 ** (-self.decimal_places)
+            min_val = 0.0 if self.mode == self.MODE_CASH_COUNT else 10 ** (-self.decimal_places)
             if value < min_val or value > self.max_value:
                 self._show_error(
                     f"Amount must be between "
@@ -300,6 +311,19 @@ class DiscountInputDialog(QDialog):
         x = geo.x() + (geo.width() - self._W) // 2
         y = geo.y() + (geo.height() - self._H) // 2
         self.move(x, y)
+
+    @staticmethod
+    def show_cash_count(parent) -> float | None:
+        """Ask for the cash counted in the drawer; None if the cashier cancels."""
+        dlg = DiscountInputDialog(
+            parent=parent,
+            mode=DiscountInputDialog.MODE_CASH_COUNT,
+            product_name=tr("Count the cash in the drawer and enter the total."),
+            max_value=9_999_999.99,
+        )
+        if dlg.exec() == QDialog.Accepted:
+            return dlg.get_result()
+        return None
 
     @staticmethod
     def show_percent(parent, product_name: str,

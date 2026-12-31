@@ -332,9 +332,9 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
           Withdrawals (0):                   0.00
           Tips:                              0.00
         ------------------------------------------
-          Cash register balance:           483.57
           Expected:                        483.57
-          Difference:                        0.00
+          Counted:                         480.00
+          Difference:                       -3.57
         ------------------------------------------
         VAT SUMMARY
           Rate%       Net       Tax     Gross
@@ -487,9 +487,9 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     lines.append(cl(f"  Withdrawals ({paid_out_count}):", minus(paid_out_total)))
     lines.append(cl("  Tips:", m(total_tip)))
     lines.append(SEP)
-    lines.append(cl("  Cash register balance:", m(opening_cash + cash_sales - change_given + paid_in_total - paid_out_total)))
     lines.append(cl("  Expected:", m(expected_cash)))
-    lines.append(cl("  Difference:", m(cash_diff)))
+    lines.append(cl("  Counted:", m(closing_cash)))
+    lines.append(cl("  Difference:", m(cash_diff) if cash_diff >= 0 else minus(-cash_diff)))
 
     # ------------------------------------------------------------------
     # VAT summary table

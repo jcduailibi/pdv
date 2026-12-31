@@ -559,9 +559,10 @@ class DynamicDialog(QDialog):
                 ["Total Discount",          _num(closure.total_discount_amount)],
                 ["Total Tip",               _num(closure.total_tip_amount)],
                 ["Opening Cash",            _num(closure.opening_cash_amount)],
-                ["Closing Cash",            _num(closure.closing_cash_amount)],
-                ["Expected Cash",           _num(closure.expected_cash_amount)],
-                ["Cash Difference",         _num(closure.cash_difference)],
+                # Hidden while the closure is open: the cashier counts without knowing it
+                ["Closing Cash",            _num(closure.closing_cash_amount) if closure.closure_end_time else "—"],
+                ["Expected Cash",           _num(closure.expected_cash_amount) if closure.closure_end_time else "—"],
+                ["Cash Difference",         _num(closure.cash_difference) if closure.closure_end_time else "—"],
             ]
             datagrid.set_data(rows)
         except Exception as exc:
@@ -1510,7 +1511,8 @@ class DynamicDialog(QDialog):
                         str(closure.closure_number), date_str, cashier_name,
                         _num(closure.gross_sales_amount),
                         _num(closure.opening_cash_amount),
-                        _num(closure.closing_cash_amount)
+                        # Hidden while the closure is open: the cashier counts without knowing it
+                        _num(closure.closing_cash_amount) if closure.closure_end_time else "—"
                     ]
                     data_rows.append(row)
                     closure_ids.append(str(closure.id))

@@ -481,6 +481,12 @@ TEXTS = {
     "Unable to apply redemption for the current basket.": "Não é possível usar pontos nesta compra.",
     "Could not apply points redemption.": "Não foi possível usar os pontos.",
     "Document already fully paid": "Esta venda já está toda paga",
+    # Cash count at the closure
+    "CASH COUNT": "CONTAGEM DO CAIXA",
+    "Count the cash in the drawer and enter the total.": "Conte o dinheiro da gaveta e informe o total.",
+    "Enter 0 if the drawer is empty.": "Informe 0 se a gaveta estiver vazia.",
+    "Close the day with this difference?": "Fechar o dia com esta diferença?",
+
     # Printed receipt and closure report (38 and 42 columns)
     "(no document)": "(sem documento)",
     "SALE RECEIPT": "CUPOM DE VENDA",
@@ -509,8 +515,8 @@ TEXTS = {
     "Gross sales (cash):": "Vendas em dinheiro:",
     "Change given:": "Troco:",
     "Tips:": "Gorjetas:",
-    "Cash register balance:": "Saldo do caixa:",
     "Expected:": "Esperado:",
+    "Counted:": "Contado:",
     "Difference:": "Diferença:",
     "VAT SUMMARY": "RESUMO DE IMPOSTOS",
     "Rate%": "Imp. %",
@@ -553,6 +559,10 @@ PATTERNS = {
     "To:   {}": "Até: {0}",
     "Deposits ({}):": "Entradas ({0}):",
     "Withdrawals ({}):": "Retiradas ({0}):",
+    "Cash over: {}": "Sobra no caixa: {0:n}",
+    "Cash short: {}": "Falta no caixa: {0:n}",
+    "Counted: {}": "Contado: {0:n}",
+    "Expected: {}": "Esperado: {0:n}",
     "Closure No: {}": "Fechamento nº: {0}",
     "Total: {}": "Total: {0:n}",
     "Canceled by cashier: {}": "Cancelada pelo operador: {0}",

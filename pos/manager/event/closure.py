@@ -86,6 +86,8 @@ class ClosureEvent:
            and related tables (payments, taxes, discounts, departments, tips, etc.),
            creates a Closure record and all summary records (VAT, tip, discount,
            payment type, document type, department, currency, cashier).
+           The cashier first enters the cash counted in the drawer; cancelling that
+           step stops the closure before anything is stored.
         4. Increments transaction_sequence ClosureNumber by 1 and sets
            ReceiptNumber to 1.
 
@@ -181,6 +183,11 @@ class ClosureEvent:
             # Aggregate totals from non-pending heads only
             totals = self._aggregate_closure_totals(head_ids, heads)
             totals["suspended_transaction_count"] = suspended_transaction_count
+
+            # Compare the cash counted by the cashier with the expected amount
+            if not self._count_drawer_cash(current_closure_number, totals):
+                logger.info("[CLOSURE] Closure cancelled by the cashier at the cash count")
+                return False
 
             # Create main Closure record
             closure = self._create_closure_record(
@@ -506,6 +513,62 @@ class ClosureEvent:
 
         return totals
 
+    @staticmethod
+    def _find_open_closure(closure_number):
+        """Return the open Closure record created at startup for this number, or None."""
+        with Engine().get_session() as session:
+            existing = session.query(Closure).filter(
+                Closure.closure_number == closure_number,
+                Closure.closure_end_time.is_(None),
+                Closure.is_deleted == False,
+            ).first()
+            existing_id = existing.id if existing else None
+        return Closure.get_by_id(existing_id) if existing_id else None
+
+    def _count_drawer_cash(self, closure_number, totals) -> bool:
+        """
+        Ask the cashier for the cash in the drawer and store the result in *totals*.
+
+        The expected amount is shown only after the count, and only if it differs; the
+        cashier can then count again or close the day with the difference.
+
+        Returns:
+            bool: False if the cashier cancelled the closure.
+        """
+        from user_interface.form.discount_input_dialog import DiscountInputDialog
+        from user_interface.form.message_form import MessageForm
+
+        cent = Decimal("0.01")
+        open_closure = self._find_open_closure(closure_number)
+        opening = Decimal(str(open_closure.opening_cash_amount or 0)) if open_closure else Decimal("0")
+        expected = (
+            opening + totals["cash_sales_amount"] - totals["total_change_amount"]
+            + totals["paid_in_total"] - totals["paid_out_total"]
+        ).quantize(cent)
+
+        while True:
+            entered = DiscountInputDialog.show_cash_count(self.interface.window)
+            if entered is None:
+                return False
+            counted = Decimal(str(entered)).quantize(cent)
+            difference = counted - expected
+            if not difference:
+                break
+            title = f"Cash over: {difference:.2f}" if difference > 0 else f"Cash short: {-difference:.2f}"
+            answer = MessageForm.show_question(
+                self.interface.window,
+                title,
+                f"Counted: {counted:.2f}\nExpected: {expected:.2f}\nClose the day with this difference?",
+            )
+            if answer == "YES":
+                break
+
+        totals["opening_cash_amount"] = opening
+        totals["expected_cash_amount"] = expected
+        totals["closing_cash_amount"] = counted
+        totals["cash_difference"] = difference
+        return True
+
     def _create_closure_record(self, closure_number, store_id, pos_id, base_currency_id,
                                 closure_start_time, closure_end_time, totals):
         """Create or update the main Closure record.
@@ -521,15 +584,7 @@ class ClosureEvent:
             cashier_id = self.cashier_data.id
 
             # Reuse the open closure record created at startup if it exists
-            c = None
-            with Engine().get_session() as session:
-                existing = session.query(Closure).filter(
-                    Closure.closure_number == closure_number,
-                    Closure.closure_end_time.is_(None),
-                    Closure.is_deleted == False,
-                ).first()
-                if existing:
-                    c = Closure.get_by_id(existing.id)
+            c = self._find_open_closure(closure_number)
 
             if c is None:
                 c = Closure()
@@ -558,17 +613,9 @@ class ClosureEvent:
             c.paid_in_total = totals["paid_in_total"]
             c.paid_out_count = totals["paid_out_count"]
             c.paid_out_total = totals["paid_out_total"]
-            # Cash that must be in the drawer. The cashier does not type a counted amount
-            # yet, so the closing cash is the expected one and there is no difference.
-            c.expected_cash_amount = (
-                Decimal(str(c.opening_cash_amount or 0))
-                + totals["cash_sales_amount"] - totals["total_change_amount"]
-                + totals["paid_in_total"] - totals["paid_out_total"]
-            )
-            c.closing_cash_amount = c.expected_cash_amount
-            c.cash_difference = Decimal("0")
-            for name in ("opening_cash_amount", "closing_cash_amount", "expected_cash_amount", "cash_difference"):
-                totals[name] = Decimal(str(getattr(c, name) or 0))
+            c.expected_cash_amount = totals["expected_cash_amount"]
+            c.closing_cash_amount = totals["closing_cash_amount"]
+            c.cash_difference = totals["cash_difference"]
 
             if c.id:
                 c.save()
