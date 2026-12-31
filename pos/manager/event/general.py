@@ -927,6 +927,9 @@ class GeneralEvent:
                 self._is_adding_new_cashier = False
                 self.interface.redraw(form_name=FormName.CASHIER.name)
             logger.info("[SAVE_CHANGES] ✓ Updated editing_cashier cache")
+        elif model_class_name == "Store":
+            self.update_pos_data_cache(model_instance)
+            logger.info("[SAVE_CHANGES] ✓ Updated Store cache")
         # Add other cached models here as needed
     
     def _redraw_form_event(self):
@@ -1042,6 +1045,14 @@ class GeneralEvent:
         if self.login_succeed:
             self.current_form_type = FormName.POS_SETTINGS
             self.interface.redraw(form_name=FormName.POS_SETTINGS.name)
+            return True
+        self._logout_event()
+        return False
+
+    def _store_settings_form_event(self) -> bool:
+        if self.login_succeed:
+            self.current_form_type = FormName.STORE_SETTINGS
+            self.interface.redraw(form_name=FormName.STORE_SETTINGS.name)
             return True
         self._logout_event()
         return False

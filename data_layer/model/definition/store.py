@@ -32,12 +32,13 @@ class Store(Model, CRUD, AuditMixin, SoftDeleteMixin):
                  phone_number=None, email=None, fax=None,
                  manager_name=None, manager_contact_number=None,
                  technician_name=None, technician_contact_number=None,
-                 is_active=True):
+                 is_active=True, tax_id=None, city_name=None):
         Model.__init__(self)
         CRUD.__init__(self)
 
         self.brand_name = brand_name
         self.company_name = company_name
+        self.tax_id = tax_id
         self.web_page_url = web_page_url
         self.description = description
         
@@ -45,6 +46,7 @@ class Store(Model, CRUD, AuditMixin, SoftDeleteMixin):
         self.street = street
         self.block_no = block_no
         self.district = district
+        self.city_name = city_name
         self.postal_code = postal_code
         self.fk_city_id = fk_city_id
         self.fk_country_id = fk_country_id
@@ -72,6 +74,7 @@ class Store(Model, CRUD, AuditMixin, SoftDeleteMixin):
     # Basic information
     brand_name = Column(String(50), nullable=True)
     company_name = Column(String(50), nullable=True)
+    tax_id = Column(String(20), nullable=True)
     web_page_url = Column(String(250), nullable=True)
     description = Column(String(100), nullable=True)
     
@@ -79,6 +82,7 @@ class Store(Model, CRUD, AuditMixin, SoftDeleteMixin):
     street = Column(String(150), nullable=True)
     block_no = Column(String(20), nullable=True)
     district = Column(String(100), nullable=True)
+    city_name = Column(String(100), nullable=True)  # as printed, e.g. "São Paulo/SP"
     postal_code = Column(String(20), nullable=True)
     fk_city_id = Column(UUID, ForeignKey('city.id'), nullable=True)
     fk_country_id = Column(UUID, ForeignKey('country.id'), nullable=True)

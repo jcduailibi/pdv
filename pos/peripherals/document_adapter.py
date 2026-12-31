@@ -18,11 +18,13 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from __future__ import annotations
 
+import re
+import textwrap
 from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
-from core.i18n import tr, tr_value
+from core.i18n import is_pt_br, tr, tr_value
 from core.locale_format import local_amount, local_quantity
 from data_layer.auto_save import AutoSaveModel
 
@@ -102,13 +104,55 @@ def _tr_label(label: str) -> str:
     return label[: len(label) - len(text)] + tr(text)
 
 
+def _format_tax_id(tax_id: str) -> str:
+    """Label the store tax ID; in Portuguese a CNPJ or CPF also gets its usual punctuation."""
+    if is_pt_br():
+        # Since 2026 a CNPJ may have letters in the first 12 positions.
+        compact = re.sub(r"[\s./-]", "", tax_id).upper()
+        if re.fullmatch(r"[0-9A-Z]{12}\d{2}", compact):
+            c = compact
+            return f"CNPJ: {c[:2]}.{c[2:5]}.{c[5:8]}/{c[8:12]}-{c[12:]}"
+        if re.fullmatch(r"\d{11}", compact):
+            c = compact
+            return f"CPF: {c[:3]}.{c[3:6]}.{c[6:9]}-{c[9:]}"
+    return f"{tr('Tax ID')}: {tax_id}"
+
+
+def format_store_lines(store: Any) -> List[str]:
+    """Build the centred store identification of the receipt; empty fields are left out."""
+    if store is None:
+        return []
+
+    def field(name: str) -> str:
+        return " ".join((getattr(store, name, None) or "").split())
+
+    def join(separator: str, *parts: str) -> str:
+        return separator.join(part for part in parts if part)
+
+    brand, company = field("brand_name"), field("company_name")
+    tax_id, postal_code, phone = field("tax_id"), field("postal_code"), field("phone_number")
+    texts = [
+        brand,
+        company if company.casefold() != brand.casefold() else "",
+        _format_tax_id(tax_id) if tax_id else "",
+        join(" - ", join(", ", field("street"), field("block_no")), field("district")),
+        join(" - ", field("city_name"), f"{tr('Postal code')}: {postal_code}" if postal_code else ""),
+        f"{tr('Phone')}: {phone}" if phone else "",
+    ]
+    return [
+        f"{line:^{RECEIPT_WIDTH}}" for text in texts for line in textwrap.wrap(text, RECEIPT_WIDTH)
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
 
-def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
+def format_receipt_lines(document_data: Dict[str, Any], store: Any = None) -> List[str]:
     """
     Build a thermal-printer-style receipt as a list of plain-text lines.
+
+    When *store* is given, its name, tax ID, address and phone come first.
 
     Layout (RECEIPT_WIDTH = 38 chars):
 
@@ -150,6 +194,7 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
     # ------------------------------------------------------------------
     # Header
     # ------------------------------------------------------------------
+    lines.extend(format_store_lines(store))
     lines.append(EQ)
     lines.append(f"{tr('SALE RECEIPT'):^{W}}")
 

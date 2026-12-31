@@ -87,6 +87,7 @@ class EventName(enum.Enum):
     SERVICE_FORM = "SERVICE_FORM"                   # Service form
     SETTING_FORM = "SETTING_FORM"                   # Open settings hub (SETTINGS_MENU)
     POS_SETTINGS_FORM = "POS_SETTINGS_FORM"         # POS hardware / backend settings screen
+    STORE_SETTINGS_FORM = "STORE_SETTINGS_FORM"     # Store data printed on the receipt
     LOYALTY_SETTINGS_FORM = "LOYALTY_SETTINGS_FORM" # Loyalty program and policy screens
     REPORT_FORM = "REPORT_MENU"                     # Reports menu
     CLOSURE_FORM = "CLOSURE_FORM"                   # Closure form

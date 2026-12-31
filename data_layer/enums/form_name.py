@@ -130,3 +130,4 @@ class FormName(enum.Enum):
     CAMPAIGN_DETAIL = 41         # Campaign detail / edit modal (administrators).
     POS_SETTINGS = 42            # POS-only settings (single panel).
     LOYALTY_SETTINGS = 43        # Loyalty settings (tabbed program + policies).
+    STORE_SETTINGS = 44          # Store name, tax ID, address and phone printed on the receipt.

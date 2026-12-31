@@ -51,6 +51,18 @@ POS_SETTINGS_FIELDS: list[tuple[str, str, str]] = [
     ("PLU Update No", "plu_update_no", "NUMERIC"),
 ]
 
+STORE_FIELDS: list[tuple[str, str, str]] = [
+    ("Store name", "brand_name", "ALPHANUMERIC"),
+    ("Company name", "company_name", "ALPHANUMERIC"),
+    ("Tax ID", "tax_id", "ALPHANUMERIC"),
+    ("Street", "street", "ALPHANUMERIC"),
+    ("Number", "block_no", "ALPHANUMERIC"),
+    ("District", "district", "ALPHANUMERIC"),
+    ("City / State", "city_name", "ALPHANUMERIC"),
+    ("Postal code", "postal_code", "ALPHANUMERIC"),
+    ("Phone", "phone_number", "ALPHANUMERIC"),
+]
+
 LOYALTY_PROGRAM_FIELDS: list[tuple[str, str, str]] = [
     ("Program name", "name", "ALPHANUMERIC"),
     ("Description", "description", "ALPHANUMERIC"),
@@ -662,6 +674,78 @@ def ensure_test_printer_button(session, cashier_id: str) -> None:
         fk_cashier_create_id=cashier_id,
         fk_cashier_update_id=cashier_id,
     ))
+    session.commit()
+
+
+def ensure_store_settings_form(session, cashier_id: str) -> None:
+    """Idempotent: add the STORE_SETTINGS form (#25) and its button in the settings hub."""
+    from data_layer.model.definition.form import Form
+
+    hub = session.query(Form).filter(Form.name == FormName.SETTINGS_MENU.name).first()
+    if not hub:
+        return
+
+    def add_button(form_id, name, function, caption, tip, color, x, y, width, height, font_size):
+        session.add(FormControl(
+            fk_form_id=form_id,
+            name=name,
+            form_control_function1=function,
+            type_no=1,
+            type="BUTTON",
+            width=width,
+            height=height,
+            location_x=x,
+            location_y=y,
+            caption1=caption,
+            text_alignment="CENTER",
+            character_casing="UPPER",
+            font="Tahoma",
+            tool_tip=tip,
+            font_auto_height=False,
+            font_size=font_size,
+            input_type="ALPHANUMERIC",
+            back_color=color,
+            fore_color="0xFFFFFF",
+            fk_cashier_create_id=cashier_id,
+            fk_cashier_update_id=cashier_id,
+        ))
+
+    function = EventName.STORE_SETTINGS_FORM.value
+    if not session.query(FormControl.id).filter(
+        FormControl.fk_form_id == hub.id, FormControl.form_control_function1 == function
+    ).first():
+        add_button(hub.id, "GOTO_STORE_SETTINGS", function, "STORE DATA",
+                   "Store name, tax ID, address and phone printed on the receipt",
+                   "0x2E7D32", 312, 480, 400, 80, 16)
+
+    if not session.query(Form.id).filter(Form.name == FormName.STORE_SETTINGS.name).first():
+        form = Form(**_default_form_row(25, FormName.STORE_SETTINGS.name, "SaleFlex - Store Data", cashier_id))
+        session.add(form)
+        session.flush()
+        panel = FormControl(
+            fk_form_id=form.id,
+            name="STORE",
+            type_no=10,
+            type="PANEL",
+            width=1000,
+            height=618,
+            location_x=12,
+            location_y=8,
+            caption1="Store data",
+            back_color="0x2F4F4F",
+            fore_color="0xFFFFFF",
+            font_size=11,
+            is_visible=True,
+            fk_cashier_create_id=cashier_id,
+            fk_cashier_update_id=cashier_id,
+        )
+        session.add(panel)
+        session.flush()
+        _add_fields_to_panel(session, form.id, panel.id, cashier_id, STORE_FIELDS)
+        add_button(form.id, ControlName.SAVE.value, EventName.SAVE_CHANGES.value, "SAVE",
+                   "Save store data", "0x228B22", 745, 630, 125, 99, 14)
+        add_button(form.id, ControlName.BACK.value, EventName.BACK.value, "BACK",
+                   "Back to Settings menu", "0x4682B4", 880, 630, 125, 99, 14)
     session.commit()
 
 

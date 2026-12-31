@@ -68,7 +68,7 @@ class POSPrinter(OposDevice):
 
     def print_sale_document(self, document_data: Dict[str, Any]) -> None:
         """Print the receipt of the completed ``document_data`` dict."""
-        self._print("print_sale_document", format_receipt_lines(document_data), RECEIPT_WIDTH)
+        self._print("print_sale_document", format_receipt_lines(document_data, self._store()), RECEIPT_WIDTH)
 
     def print_closure_document(self, closure_data: Dict[str, Any]) -> None:
         """Print the end-of-day report; see ``format_closure_lines`` for the expected keys."""
@@ -100,6 +100,17 @@ class POSPrinter(OposDevice):
             self._worker.submit(self._send_drawer_kick, port)
 
     # ------------------------------------------------------------------
+
+    @staticmethod
+    def _store() -> Any:
+        """Return the store printed on the receipt; a failure never stops the receipt."""
+        try:
+            from data_layer.model import Store
+
+            return Store.find_first(is_deleted=False)
+        except Exception as e:
+            logger.error("[POSPrinter] Store data not available: %s", e)
+            return None
 
     @staticmethod
     def _printer_settings() -> tuple[str, str]:
