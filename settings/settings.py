@@ -58,6 +58,13 @@ class Settings:
         return "en"
 
     @property
+    def currency(self) -> str:
+        """Return the store currency (ISO 4217), or '' to keep the one in the database."""
+        if isinstance(self.app, dict):
+            return str(self.app.get("currency", "")).strip().upper()
+        return ""
+
+    @property
     def terminal_code(self) -> str:
         """Return this terminal's unique code (unique within a store)."""
         if isinstance(self.app, dict):

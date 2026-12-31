@@ -18,7 +18,7 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
 
-from core.decimals import parse_numpad_amount, to_quantity
+from core.decimals import format_money, parse_numpad_amount, to_quantity
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -936,7 +936,7 @@ class SaleEvent:
 
         sign = self.current_currency if hasattr(self, "current_currency") and self.current_currency else "GBP"
         decimals = VatService.get_currency_decimal_places(sign, self.product_data)
-        price_line = f"Price: {sale_price:.{decimals}f} {sign}"
+        price_line = f"Price: {format_money(sale_price, sign, decimals)}"
 
         pname = product.short_name if product.short_name else product.name
         line1 = f"{pname}  ({lookup_text.strip()})"

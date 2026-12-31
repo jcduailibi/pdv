@@ -34,7 +34,7 @@ CLOSURE_WIDTH: int = 42
 _CURRENCY_SYMBOLS: Dict[str, str] = {
     "GBP": "£", "USD": "$", "EUR": "€", "TRY": "₺",
     "JPY": "¥", "CNY": "¥", "KRW": "₩", "INR": "₹",
-    "AUD": "A$", "CAD": "C$", "CHF": "Fr",
+    "AUD": "A$", "CAD": "C$", "CHF": "Fr", "BRL": "R$ ",
 }
 
 _PAYMENT_TYPE_LABELS: Dict[str, str] = {

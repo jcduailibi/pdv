@@ -147,6 +147,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
         from data_layer.db_init_data.forms.setting_form import ensure_settings_hub_layout
         from data_layer.db_init_data.forms.campaign_management import ensure_campaign_management_forms
         from data_layer.db_init_data.transaction_discount_type import ensure_transaction_discount_type_campaign
+        from data_layer.db_init_data.store_currency import ensure_store_currency
         from data_layer.engine import Engine
         from data_layer.model.definition.cashier import Cashier
         _db = Engine()
@@ -156,6 +157,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
             ensure_sample_coupon_welcome_demo(_session)
             ensure_sale_form_coupon_button(_session)
             ensure_customer_loyalty_points_grid(_session)
+            ensure_store_currency(_session, Settings().currency)
             _admin = _session.query(Cashier).filter(Cashier.user_name == "admin").first()
             if not _admin:
                 _admin = _session.query(Cashier).first()

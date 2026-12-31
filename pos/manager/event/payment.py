@@ -27,7 +27,7 @@ from pos.service.payment_service import PaymentService
 
 
 
-from core.decimals import parse_numpad_amount
+from core.decimals import format_money, parse_numpad_amount
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -901,7 +901,7 @@ class PaymentEvent:
                 currency = self.document_data["head"].base_currency or "GBP"
             
             # Format change amount
-            change_str = f"{change_amount:.2f} {currency}"
+            change_str = format_money(change_amount, currency)
             
             # Get message from LabelValue or use default
             from data_layer.model import LabelValue

@@ -64,3 +64,9 @@ def parse_numpad_amount(text, decimal_places: int) -> Decimal:
     if "." not in str(text):
         value *= step
     return value.quantize(step, rounding=ROUND_HALF_UP)
+
+
+def format_money(value, sign: str, decimal_places: int = 2) -> str:
+    """Format an amount with its currency for messages: "R$ 10.50", "10.50 GBP"."""
+    amount = f"{value:.{decimal_places}f}"
+    return f"R$ {amount}" if sign == "BRL" else f"{amount} {sign}"
