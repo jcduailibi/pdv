@@ -22,6 +22,7 @@ from collections import defaultdict
 
 from core.logger import get_logger
 from data_layer.engine import Engine
+from data_layer.enums import EventName
 from pos.peripherals import get_default_pos_printer
 
 logger = get_logger(__name__)
@@ -381,7 +382,12 @@ class ClosureEvent:
         return store_id, pos_id, base_currency_id
 
     def _aggregate_closure_totals(self, head_ids, heads):
-        """Aggregate totals from transaction heads and related tables."""
+        """
+        Aggregate totals from transaction heads and related tables.
+
+        Cancelled documents are only counted (and listed by document type); their
+        amounts, payments, taxes and discounts are left out of every total.
+        """
         from decimal import Decimal
 
         totals = {
@@ -390,7 +396,10 @@ class ClosureEvent:
             "net_sales_amount": Decimal("0"),
             "total_tax_amount": Decimal("0"),
             "total_discount_amount": Decimal("0"),
+            "total_surcharge_amount": Decimal("0"),
             "total_tip_amount": Decimal("0"),
+            "cash_sales_amount": Decimal("0"),
+            "total_change_amount": Decimal("0"),
             "valid_transaction_count": 0,
             "canceled_transaction_count": 0,
             "return_transaction_count": 0,
@@ -412,19 +421,23 @@ class ClosureEvent:
         }
 
         for h in heads:
-            totals["gross_sales_amount"] += (h.total_amount or Decimal("0"))
-            totals["net_sales_amount"] += (h.total_amount or Decimal("0")) - (h.total_discount_amount or Decimal("0")) + (h.total_surcharge_amount or Decimal("0"))
-            totals["total_tax_amount"] += (h.total_vat_amount or Decimal("0"))
-            totals["total_discount_amount"] += (h.total_discount_amount or Decimal("0"))
-            totals["total_tip_amount"] += (h.tip_amount or Decimal("0"))
-            totals["expected_cash_amount"] += (h.total_payment_amount or Decimal("0")) - (h.total_change_amount or Decimal("0"))
-
             if getattr(h, "is_cancel", False):
                 totals["canceled_transaction_count"] += 1
-            elif getattr(h, "transaction_type", None) == TransactionType.RETURN.value:
-                totals["return_transaction_count"] += 1
             else:
-                totals["valid_transaction_count"] += 1
+                gross = h.total_amount or Decimal("0")
+                discount = h.total_discount_amount or Decimal("0")
+                surcharge = h.total_surcharge_amount or Decimal("0")
+                totals["gross_sales_amount"] += gross
+                totals["net_sales_amount"] += gross - discount + surcharge
+                totals["total_tax_amount"] += (h.total_vat_amount or Decimal("0"))
+                totals["total_discount_amount"] += discount
+                totals["total_surcharge_amount"] += surcharge
+                totals["total_tip_amount"] += (h.tip_amount or Decimal("0"))
+                totals["total_change_amount"] += (h.total_change_amount or Decimal("0"))
+                if getattr(h, "transaction_type", None) == TransactionType.RETURN.value:
+                    totals["return_transaction_count"] += 1
+                else:
+                    totals["valid_transaction_count"] += 1
 
             doc_type = getattr(h, "document_type", None) or "FISCAL_RECEIPT"
             totals["by_document_type"][doc_type]["valid_count"] += 0 if getattr(h, "is_cancel", False) else 1
@@ -435,10 +448,11 @@ class ClosureEvent:
                 totals["by_document_type"][doc_type]["canceled_amount"] += (h.total_amount or Decimal("0"))
                 totals["by_document_type"][doc_type]["canceled_tax"] += (h.total_vat_amount or Decimal("0"))
 
+        head_ids = [h.id for h in heads if not getattr(h, "is_cancel", False)]
         if not head_ids:
             return totals
 
-        # Payments by type and currency (all heads)
+        # Payments by type and currency
         with Engine().get_session() as session:
             payments = session.query(TransactionPayment).filter(
                 TransactionPayment.fk_transaction_head_id.in_(head_ids),
@@ -449,6 +463,8 @@ class ClosureEvent:
             pt = getattr(p, "payment_type", None) or "CASH"
             totals["by_payment_type"][pt]["count"] += 1
             totals["by_payment_type"][pt]["amount"] += (p.payment_total or Decimal("0"))
+            if pt in ("CASH", EventName.CASH_PAYMENT.value):
+                totals["cash_sales_amount"] += (p.payment_total or Decimal("0"))
             code = getattr(p, "currency_code", None) or "GBP"
             rate = p.currency_exchange_rate if hasattr(p, "currency_exchange_rate") and p.currency_exchange_rate else Decimal("1")
             totals["by_currency"][code]["currency_amount"] += (p.currency_total or Decimal("0"))
@@ -538,7 +554,21 @@ class ClosureEvent:
             c.canceled_transaction_count = totals["canceled_transaction_count"]
             c.return_transaction_count = totals["return_transaction_count"]
             c.suspended_transaction_count = totals.get("suspended_transaction_count", 0)
-            c.expected_cash_amount = totals["expected_cash_amount"]
+            c.paid_in_count = totals["paid_in_count"]
+            c.paid_in_total = totals["paid_in_total"]
+            c.paid_out_count = totals["paid_out_count"]
+            c.paid_out_total = totals["paid_out_total"]
+            # Cash that must be in the drawer. The cashier does not type a counted amount
+            # yet, so the closing cash is the expected one and there is no difference.
+            c.expected_cash_amount = (
+                Decimal(str(c.opening_cash_amount or 0))
+                + totals["cash_sales_amount"] - totals["total_change_amount"]
+                + totals["paid_in_total"] - totals["paid_out_total"]
+            )
+            c.closing_cash_amount = c.expected_cash_amount
+            c.cash_difference = Decimal("0")
+            for name in ("opening_cash_amount", "closing_cash_amount", "expected_cash_amount", "cash_difference"):
+                totals[name] = Decimal(str(getattr(c, name) or 0))
 
             if c.id:
                 c.save()

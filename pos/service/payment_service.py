@@ -439,7 +439,7 @@ class PaymentService:
             head_vat = PaymentService._safe_decimal(head_temp.total_vat_amount)
             head_discount = PaymentService._safe_decimal(head_temp.total_discount_amount)
             head_tip = PaymentService._safe_decimal(head_temp.tip_amount)
-            head_payment = PaymentService._safe_decimal(head_temp.total_payment_amount)
+            head_change = PaymentService._safe_decimal(head_temp.total_change_amount)
             
             closure_gross = PaymentService._safe_decimal(closure_instance.gross_sales_amount)
             closure_net = PaymentService._safe_decimal(closure_instance.net_sales_amount)
@@ -447,27 +447,24 @@ class PaymentService:
             closure_discount = PaymentService._safe_decimal(closure_instance.total_discount_amount)
             closure_tip = PaymentService._safe_decimal(closure_instance.total_tip_amount)
             closure_cash = PaymentService._safe_decimal(closure_instance.closing_cash_amount)
-            closure_paid = PaymentService._safe_decimal(closure_instance.paid_in_total)
+            closure_expected = PaymentService._safe_decimal(closure_instance.expected_cash_amount)
             
             closure_instance.gross_sales_amount = closure_gross + head_total
-            closure_instance.net_sales_amount = closure_net + (head_total - head_vat)
+            closure_instance.net_sales_amount = closure_net + PaymentService.net_amount_due(head_temp)
             closure_instance.total_tax_amount = closure_tax + head_vat
             closure_instance.total_discount_amount = closure_discount + head_discount
             closure_instance.total_tip_amount = closure_tip + head_tip
             closure_instance.valid_transaction_count += 1
             
-            # Calculate cash payments total
-            cash_total = Decimal('0')
-            payment_count = 0
+            # Cash that stayed in the drawer: cash received minus the change given
+            cash_total = -head_change
             if document_data.get("payments"):
                 for payment in document_data["payments"]:
-                    payment_count += 1
                     if payment.payment_type == EventName.CASH_PAYMENT.value:
                         cash_total += PaymentService._safe_decimal(payment.payment_total)
             
             closure_instance.closing_cash_amount = closure_cash + cash_total
-            closure_instance.paid_in_count += payment_count
-            closure_instance.paid_in_total = closure_paid + head_payment
+            closure_instance.expected_cash_amount = closure_expected + cash_total
             
             closure_instance.save()
             

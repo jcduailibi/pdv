@@ -313,26 +313,27 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
         Register: Main POS
         ==========================================
                                              GBP
-        NET SALES
-          34  Sales                        417.96
+        SALES
+          34  Sales                        493.57
            0  Returns                        0.00
         ------------------------------------------
-          Total net sales:                 417.96
-          Taxes:                            75.61
           Total gross sum:                 493.57
+          Total discounts:                 -10.00
+          Total net sales:                 483.57
+          Taxes included:                   75.61
         ------------------------------------------
         CANCELLED RECEIPTS:                     0
         ------------------------------------------
         CASH BALANCE
           Opening cash:                      0.00
-          Gross sales (cash):              493.57
+          Gross sales (cash):              500.00
+          Change given:                    -16.43
           Deposits (0):                      0.00
           Withdrawals (0):                   0.00
-          Change (non-cash):                 0.00
           Tips:                              0.00
         ------------------------------------------
-          Cash register balance:           493.57
-          Expected:                        493.57
+          Cash register balance:           483.57
+          Expected:                        483.57
           Difference:                        0.00
         ------------------------------------------
         VAT SUMMARY
@@ -342,8 +343,9 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
           Total   417.96     75.61   493.57
         ------------------------------------------
         PAYMENT METHODS
-          CASH                             493.57
-          Total                            493.57
+          CASH (34)                        500.00
+          Change given:                    -16.43
+          Total                            483.57
         ------------------------------------------
         DOCUMENT TYPES
           FISCAL RECEIPT       34 valid    0 cancel
@@ -381,6 +383,9 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
 
     def m(v: Any) -> str:
         return _fmt_amount(v, sym)
+
+    def minus(v: Decimal) -> str:
+        return f"-{m(v)}" if v else m(v)
 
     def _dec(v: Any) -> Decimal:
         try:
@@ -420,29 +425,32 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
         lines.append(f"  {tr('Serial')}: {pos_serial}"[:W])
 
     # ------------------------------------------------------------------
-    # Net sales section
+    # Sales section
     # ------------------------------------------------------------------
     lines.append(EQ)
     lines.append(f"{currency_code.upper():>{W}}")
-    lines.append(tr("NET SALES"))
+    lines.append(tr("SALES"))
 
     valid_count = totals.get("valid_transaction_count", 0) or 0
     return_count = totals.get("return_transaction_count", 0) or 0
     gross_sales = _dec(totals.get("gross_sales_amount", 0))
+    total_discount = _dec(totals.get("total_discount_amount", 0))
+    total_surcharge = _dec(totals.get("total_surcharge_amount", 0))
     total_tax = _dec(totals.get("total_tax_amount", 0))
-
-    # Net sales = gross - VAT (VAT-inclusive prices)
-    net_sales_display = gross_sales - total_tax
     # Returns amount: we don't track this separately yet, show 0
     returns_amount = Decimal("0")
 
-    lines.append(cl(f"  {valid_count:>4}  {tr('Sales')}", m(net_sales_display)))
+    lines.append(cl(f"  {valid_count:>4}  {tr('Sales')}", m(gross_sales)))
     lines.append(cl(f"  {return_count:>4}  {tr('Returns')}", m(returns_amount)))
     lines.append(SEP)
 
-    lines.append(cl("  Total net sales:", m(net_sales_display)))
-    lines.append(cl("  Taxes:", m(total_tax)))
+    # Prices include tax, so the tax is part of the net total and is only informed
     lines.append(cl("  Total gross sum:", m(gross_sales)))
+    lines.append(cl("  Total discounts:", minus(total_discount)))
+    if total_surcharge:
+        lines.append(cl("  Total surcharges:", m(total_surcharge)))
+    lines.append(cl("  Total net sales:", m(gross_sales - total_discount + total_surcharge)))
+    lines.append(cl("  Taxes included:", m(total_tax)))
 
     # ------------------------------------------------------------------
     # Cancelled receipts
@@ -450,15 +458,6 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     lines.append(SEP)
     canceled_count = totals.get("canceled_transaction_count", 0) or 0
     lines.append(cl("CANCELLED RECEIPTS:", str(canceled_count)))
-
-    # ------------------------------------------------------------------
-    # Discount summary (if any)
-    # ------------------------------------------------------------------
-    total_discount = _dec(totals.get("total_discount_amount", 0))
-    if total_discount > Decimal("0"):
-        lines.append(SEP)
-        lines.append(tr("DISCOUNTS"))
-        lines.append(cl("  Total discount:", m(total_discount)))
 
     # ------------------------------------------------------------------
     # Cash balance
@@ -471,12 +470,9 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     closing_cash = _dec(totals.get("closing_cash_amount", 0)) if closure is None else _dec(getattr(closure, "closing_cash_amount", 0))
     cash_diff = _dec(totals.get("cash_difference", 0)) if closure is None else _dec(getattr(closure, "cash_difference", 0))
 
-    # Gross cash sales = sum of CASH payments
-    cash_sales = Decimal("0")
+    cash_sales = _dec(totals.get("cash_sales_amount", 0))
+    change_given = _dec(totals.get("total_change_amount", 0))
     by_payment = totals.get("by_payment_type") or {}
-    for pt_key, pt_data in by_payment.items():
-        if "CASH" in str(pt_key).upper():
-            cash_sales += _dec(pt_data.get("amount", 0))
 
     paid_in_count = totals.get("paid_in_count", 0) or (getattr(closure, "paid_in_count", 0) if closure else 0)
     paid_in_total = _dec(totals.get("paid_in_total", 0)) if not closure else _dec(getattr(closure, "paid_in_total", 0))
@@ -486,14 +482,12 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
 
     lines.append(cl("  Opening cash:", m(opening_cash)))
     lines.append(cl("  Gross sales (cash):", m(cash_sales)))
+    lines.append(cl("  Change given:", minus(change_given)))
     lines.append(cl(f"  Deposits ({paid_in_count}):", m(paid_in_total)))
-    lines.append(cl(f"  Withdrawals ({paid_out_count}):", m(paid_out_total)))
-    # Change for non-cash (change from credit/other payment)
-    non_cash_change = Decimal("0")
-    lines.append(cl("  Change (non-cash):", m(non_cash_change)))
+    lines.append(cl(f"  Withdrawals ({paid_out_count}):", minus(paid_out_total)))
     lines.append(cl("  Tips:", m(total_tip)))
     lines.append(SEP)
-    lines.append(cl("  Cash register balance:", m(cash_sales + opening_cash + paid_in_total - paid_out_total)))
+    lines.append(cl("  Cash register balance:", m(opening_cash + cash_sales - change_given + paid_in_total - paid_out_total)))
     lines.append(cl("  Expected:", m(expected_cash)))
     lines.append(cl("  Difference:", m(cash_diff)))
 
@@ -543,6 +537,9 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
             cnt = pt_data.get("count", 0)
             lines.append(cl(f"  {tr(label)} ({cnt})", m(amt)))
             payment_total_all += amt
+    if change_given:
+        lines.append(cl("  Change given:", minus(change_given)))
+        payment_total_all -= change_given
     lines.append(SEP)
     lines.append(cl("  Total", m(payment_total_all)))
 
