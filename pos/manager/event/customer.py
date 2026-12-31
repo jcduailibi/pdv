@@ -324,6 +324,12 @@ class CustomerEvent:
                 'zip_code', 'description',
             }
 
+            converted = self._convert_detail_values(
+                FormName.CUSTOMER_DETAIL.name, Customer, values, _editable_fields
+            )
+            if converted is None:
+                return False
+
             customer_id = getattr(self, 'current_customer_id', None)
 
             if not customer_id:
@@ -334,20 +340,15 @@ class CustomerEvent:
                         is_active=True,
                         is_walkin=False,
                     )
-                    for field_name, raw_value in values.items():
-                        if field_name.lower() not in _editable_fields:
-                            continue
-                        coerced = str(raw_value).strip() if raw_value else None
-                        setattr(new_customer, field_name.lower(), coerced)
+                    for field_name, value in converted.items():
+                        setattr(new_customer, field_name, value)
 
                     from pos.service.loyalty_service import LoyaltyService
 
                     LoyaltyService.sync_customer_phone_normalized(session, new_customer)
                     dup = LoyaltyService.validate_unique_phone_normalized(session, new_customer)
                     if dup:
-                        from user_interface.form.message_form import MessageForm
-
-                        MessageForm.show_error(self.interface.window, dup, "Telefon")
+                        self._warn_not_saved(dup, "Telefon")
                         return False
 
                     session.add(new_customer)
@@ -395,30 +396,18 @@ class CustomerEvent:
 
                     if customer.is_walkin:
                         logger.warning("[CUSTOMER_DETAIL_SAVE] Walk-in customer cannot be edited")
+                        self._warn_not_saved("Nothing was saved", "The walk-in customer cannot be edited.")
                         return False
 
-                    updated_fields = []
-                    for field_name, raw_value in values.items():
-                        if field_name.lower() not in _editable_fields:
-                            continue
-                        try:
-                            coerced = str(raw_value).strip() if raw_value else None
-                            setattr(customer, field_name.lower(), coerced)
-                            updated_fields.append(field_name)
-                        except (ValueError, TypeError) as exc:
-                            logger.warning(
-                                "[CUSTOMER_DETAIL_SAVE] Could not process field '%s' value '%s': %s",
-                                field_name, raw_value, exc
-                            )
+                    for field_name, value in converted.items():
+                        setattr(customer, field_name, value)
 
                     from pos.service.loyalty_service import LoyaltyService
 
                     LoyaltyService.sync_customer_phone_normalized(session, customer)
                     dup = LoyaltyService.validate_unique_phone_normalized(session, customer)
                     if dup:
-                        from user_interface.form.message_form import MessageForm
-
-                        MessageForm.show_error(self.interface.window, dup, "Telefon")
+                        self._warn_not_saved(dup, "Telefon")
                         return False
 
                     session.commit()
@@ -433,7 +422,7 @@ class CustomerEvent:
 
                     logger.info(
                         "[CUSTOMER_DETAIL_SAVE] Customer '%s %s' updated. Fields: %s",
-                        customer.name, customer.last_name, updated_fields
+                        customer.name, customer.last_name, list(converted)
                     )
 
                     if hasattr(dialog, "repopulate_customer_activity_grid"):
@@ -443,6 +432,7 @@ class CustomerEvent:
 
         except Exception as exc:
             logger.error("[CUSTOMER_DETAIL_SAVE] Error: %s", exc)
+            self._warn_detail_save_error(exc)
             return False
 
     # ------------------------------------------------------------------ #

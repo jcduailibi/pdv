@@ -419,6 +419,8 @@ TEXTS = {
     "Payment not recorded": "Pagamento NÃO registrado",
     "Please try again.": "Tente novamente.",
     "Nothing was saved": "Nada foi salvo",
+    "Another record already uses this code.": "Este código já está em uso em outro cadastro.",
+    "The walk-in customer cannot be edited.": "O cadastro \"Consumidor\" não pode ser alterado.",
     "Check these fields:": "Confira estes campos:",
     "Some changes were not saved": "Algumas alterações não foram salvas",
     "Check the data and try again. If it happens again, see the log file.": "Confira os dados e tente de novo. Se continuar, veja o arquivo de log.",

@@ -16,7 +16,9 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from datetime import datetime, time
 from decimal import Decimal, InvalidOperation
+from uuid import UUID
 
 from data_layer.enums import FormName, ControlName
 from data_layer import Cashier
@@ -716,21 +718,91 @@ class GeneralEvent:
             if not number.is_finite():
                 raise ValueError(f"'{text}' is not a number")
             return number
+        if python_type in (datetime, time, UUID):
+            if not text:
+                if column.nullable:
+                    return None
+                raise ValueError("a value is required")
+            if python_type is UUID:
+                return UUID(text)
+            if python_type is time:
+                return GeneralEvent._parse_typed_time(text).time()
+            return GeneralEvent._parse_typed_date_time(text)
         if not text and old_value is None and column is not None and column.nullable:
             return None
         return text
 
-    def _warn_invalid_fields(self, field_names):
-        """Tell the operator which fields must be fixed, using the labels shown on the form."""
-        from core.i18n import tr
-        from data_layer.model import FormControl
+    @staticmethod
+    def _parse_typed_date_time(text):
+        """Parse "2026-12-31" with an optional time; ValueError if invalid."""
+        try:
+            return datetime.fromisoformat(text)
+        except ValueError:
+            day, _, clock = text.partition(" ")
+            return datetime.combine(
+                datetime.strptime(day, "%Y-%m-%d"), GeneralEvent._parse_typed_time(clock).time()
+            )
 
+    @staticmethod
+    def _parse_typed_time(text):
+        """Parse "8:30" or "08:30:00"; ValueError if invalid."""
+        return datetime.strptime(text.strip(), "%H:%M:%S" if text.count(":") == 2 else "%H:%M")
+
+    def _convert_detail_values(self, form_name, model_class, values, editable_fields):
+        """
+        Convert the fields typed in a detail dialog, warning the operator about invalid ones.
+
+        Returns:
+            dict | None: Field name -> value to store, or None when nothing may be saved.
+        """
+        converted, invalid_fields = {}, []
+        for field_name, text in values.items():
+            if field_name not in editable_fields:
+                continue
+            column = model_class.__table__.columns[field_name]
+            try:
+                value = self._convert_field_value(column, text or "", None)
+                if value == "" and not column.nullable:
+                    raise ValueError("a value is required")
+            except ValueError as e:
+                logger.error("[DETAIL_SAVE] Invalid value for %s.%s: %s", model_class.__name__, field_name, e)
+                invalid_fields.append(field_name)
+                continue
+            converted[field_name] = value
+        if invalid_fields:
+            self._warn_invalid_fields(invalid_fields, form_name)
+            return None
+        return converted
+
+    def _warn_detail_save_error(self, error):
+        """Tell the operator that the database refused the data of a detail dialog."""
+        if "UNIQUE constraint" in str(error) and ".code" in str(error):
+            self._warn_not_saved("Nothing was saved", "Another record already uses this code.")
+        else:
+            self._warn_not_saved(
+                "Some changes were not saved",
+                "Check the data and try again. If it happens again, see the log file.",
+            )
+
+    def _warn_invalid_fields(self, field_names, form_name=None):
+        """
+        Tell the operator which fields must be fixed, using the labels shown on the form.
+
+        form_name is needed for dialogs; the default is the form in the main window.
+        """
+        from core.i18n import tr
+        from data_layer.model import Form, FormControl
+
+        form_id = self.current_form_id
+        if form_name:
+            forms = Form.filter_by(name=form_name, is_deleted=False)
+            form_id = forms[0].id if forms else None
         labels = []
         for field_name in field_names[:4]:
             label = field_name
             try:
                 controls = FormControl.filter_by(
-                    fk_form_id=self.current_form_id, name=f"LBL_{field_name.upper()}", is_deleted=False
+                    fk_form_id=form_id, name=f"LBL_{field_name.upper()}", is_deleted=False
                 )
                 if controls and controls[0].caption1:
                     label = tr(controls[0].caption1).rstrip(": ")
@@ -739,14 +811,16 @@ class GeneralEvent:
             labels.append(label)
         if len(field_names) > len(labels):
             labels.append("...")
-        self._warn_not_saved("Nothing was saved", "Check these fields:\n" + "\n".join(labels))
+        self._warn_not_saved("Nothing was saved", "Check these fields:\n" + ", ".join(labels))
 
     def _warn_not_saved(self, title, message):
         """Show a blocking error dialog; never raises."""
         try:
             from user_interface.form.message_form import MessageForm
 
-            MessageForm.show_error(self.interface.window, title, message)
+            dialogs = getattr(self.interface, "active_dialogs", None)
+            parent = dialogs[-1] if dialogs else self.interface.window
+            MessageForm.show_error(parent, title, message)
         except Exception as e:
             logger.error("[SAVE_CHANGES] Could not show warning '%s': %s", title, e)
 

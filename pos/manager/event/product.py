@@ -18,7 +18,6 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 from data_layer.enums import FormName, ControlName, EventName
 
-from core.decimals import parse_quantity
 from core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -255,18 +254,13 @@ class ProductEvent:
             from data_layer.model.definition.product import Product
             from data_layer.engine import Engine
 
-            # Field type coercion map — only scalar editable fields
-            _field_types = {
-                'code':           str,
-                'name':           str,
-                'short_name':     str,
-                'description':    str,
-                'sale_price':     float,
-                'purchase_price': float,
-                'stock':          parse_quantity,
-                'min_stock':      parse_quantity,
-                'max_stock':      parse_quantity,
-            }
+            converted = self._convert_detail_values(
+                FormName.PRODUCT_DETAIL.name, Product, values,
+                {'code', 'name', 'short_name', 'description', 'sale_price',
+                 'purchase_price', 'stock', 'min_stock', 'max_stock'},
+            )
+            if converted is None:
+                return False
 
             engine = Engine()
             with engine.get_session() as session:
@@ -278,32 +272,18 @@ class ProductEvent:
                     logger.error("[PRODUCT_DETAIL_SAVE] Product not found for id: %s", product_id)
                     return False
 
-                updated_fields = []
-                for field_name, raw_value in values.items():
-                    if field_name not in _field_types:
-                        continue
-                    try:
-                        conv = _field_types[field_name]
-                        if raw_value == '' or raw_value is None:
-                            coerced = None
-                        else:
-                            coerced = conv(raw_value)
-                        setattr(product, field_name, coerced)
-                        updated_fields.append(field_name)
-                    except (ValueError, TypeError) as exc:
-                        logger.warning(
-                            "[PRODUCT_DETAIL_SAVE] Could not convert field '%s' value '%s': %s",
-                            field_name, raw_value, exc
-                        )
+                for field_name, value in converted.items():
+                    setattr(product, field_name, value)
 
                 session.commit()
                 logger.info(
                     "[PRODUCT_DETAIL_SAVE] Product '%s' saved. Fields updated: %s",
-                    product.name, updated_fields
+                    product.name, list(converted)
                 )
 
             return True
 
         except Exception as exc:
             logger.error("[PRODUCT_DETAIL_SAVE] Error: %s", exc)
+            self._warn_detail_save_error(exc)
             return False
