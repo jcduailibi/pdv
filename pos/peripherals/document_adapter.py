@@ -22,6 +22,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Tuple
 
+from core.i18n import tr, tr_value
+from core.locale_format import local_amount, local_quantity
 from data_layer.auto_save import AutoSaveModel
 
 # ---------------------------------------------------------------------------
@@ -76,9 +78,9 @@ def _fmt_amount(v: Any, symbol: str) -> str:
     """Format a monetary value as '<symbol><amount:.2f>'."""
     try:
         d = Decimal(str(v)) if v is not None else Decimal("0")
-        return f"{symbol}{d:.2f}"
+        return f"{symbol}{local_amount(d)}"
     except Exception:
-        return f"{symbol}0.00"
+        return f"{symbol}{local_amount(Decimal('0'))}"
 
 
 def _receipt_line(left: str, right: str, width: int = RECEIPT_WIDTH) -> str:
@@ -92,6 +94,12 @@ def _receipt_line(left: str, right: str, width: int = RECEIPT_WIDTH) -> str:
         left = left[:max_left]
     spaces = width - len(left) - len(right)
     return f"{left}{' ' * max(1, spaces)}{right}"
+
+
+def _tr_label(label: str) -> str:
+    """Translate a printed label, keeping its indentation."""
+    text = label.lstrip(" ")
+    return label[: len(label) - len(text)] + tr(text)
 
 
 # ---------------------------------------------------------------------------
@@ -121,6 +129,8 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
 
     Each product with qty != 1 is printed on two lines (name, then
     "  qty x unit_price  total").  VAT is printed below CHANGE.
+
+    Labels, numbers and dates follow the language set in settings.toml.
     """
     W = RECEIPT_WIDTH
     SEP = "-" * W
@@ -130,7 +140,7 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
     lines: List[str] = []
 
     if not document_data or not document_data.get("head"):
-        lines.append("(no document)")
+        lines.append(tr("(no document)"))
         return lines
 
     head = _unwrap(document_data["head"])
@@ -141,7 +151,7 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
     # Header
     # ------------------------------------------------------------------
     lines.append(EQ)
-    lines.append(f"{'SALE RECEIPT':^{W}}")
+    lines.append(f"{tr('SALE RECEIPT'):^{W}}")
 
     receipt_no = getattr(head, "receipt_number", "") or ""
     dt_raw = getattr(head, "transaction_date_time", None)
@@ -150,7 +160,7 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
     else:
         dt_str = datetime.now().strftime("%d/%m/%Y %H:%M:%S")
 
-    lines.append(_receipt_line(f"Receipt: {receipt_no}", dt_str, W))
+    lines.append(_receipt_line(tr(f"Receipt: {receipt_no}"), dt_str, W))
     lines.append(EQ)
 
     # ------------------------------------------------------------------
@@ -163,7 +173,7 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
         if getattr(row, "is_cancel", False) or getattr(row, "is_voided", False):
             continue
 
-        name = (getattr(row, "product_name", None) or "ITEM").upper().strip()
+        name = (getattr(row, "product_name", None) or tr("ITEM")).upper().strip()
         qty = Decimal(str(getattr(row, "quantity", 1) or 1))
         unit_price = getattr(row, "unit_price", 0)
         total_price = getattr(row, "total_price", 0)
@@ -172,7 +182,7 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
         if qty != Decimal("1"):
             # Two-line format: name first, then qty × unit on the next
             lines.append(name[:W])
-            qty_label = f"  {qty:g} x {_fmt_amount(unit_price, sym)}"
+            qty_label = f"  {local_quantity(f'{qty:g}')} x {_fmt_amount(unit_price, sym)}"
             lines.append(_receipt_line(qty_label, amount_str, W))
         else:
             lines.append(_receipt_line(name, amount_str, W))
@@ -184,7 +194,7 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
         row = _unwrap(d)
         if getattr(row, "is_cancel", False):
             continue
-        dept_label = f"DEPT {getattr(row, 'line_no', '')}".upper()
+        dept_label = tr(f"DEPT {getattr(row, 'line_no', '')}").upper()
         amount_str = _fmt_amount(getattr(row, "total_department", 0), sym)
         lines.append(_receipt_line(dept_label, amount_str, W))
         item_count += 1
@@ -200,13 +210,13 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
         if dtype == "LOYALTY":
             code = (getattr(row, "discount_code", None) or "").strip()
             pts_note = f" ({code})" if code else ""
-            left = f"LOYALTY{pts_note}"[: RECEIPT_WIDTH - len(amount_str) - 2]
+            left = f"{tr('LOYALTY')}{pts_note}"[: RECEIPT_WIDTH - len(amount_str) - 2]
         elif dtype == "CAMPAIGN":
             code = (getattr(row, "discount_code", None) or "").strip()
             camp_note = f" ({code})" if code else ""
-            left = f"CAMPAIGN{camp_note}"[: RECEIPT_WIDTH - len(amount_str) - 2]
+            left = f"{tr('CAMPAIGN')}{camp_note}"[: RECEIPT_WIDTH - len(amount_str) - 2]
         else:
-            left = dtype
+            left = tr_value(dtype).upper()
         lines.append(_receipt_line(left, amount_str, W))
 
     # ------------------------------------------------------------------
@@ -219,14 +229,14 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
     net_due = gross - disc_head
 
     balance_label = f"{item_count} BALANCE DUE" if item_count > 0 else "BALANCE DUE"
-    lines.append(_receipt_line(balance_label, _fmt_amount(net_due, sym), W))
+    lines.append(_receipt_line(tr(balance_label), _fmt_amount(net_due, sym), W))
 
     # Payment lines
     for pay in document_data.get("payments") or []:
         row = _unwrap(pay)
         pay_type = (getattr(row, "payment_type", None) or "PAYMENT")
         pay_label = _PAYMENT_TYPE_LABELS.get(pay_type, pay_type.replace("_", " ").upper())
-        lines.append(_receipt_line(f"   {pay_label}", _fmt_amount(getattr(row, "payment_total", 0), sym), W))
+        lines.append(_receipt_line(f"   {tr(pay_label)}", _fmt_amount(getattr(row, "payment_total", 0), sym), W))
 
     # Change
     change_total = Decimal("0")
@@ -236,11 +246,11 @@ def format_receipt_lines(document_data: Dict[str, Any]) -> List[str]:
 
     if change_total > Decimal("0"):
         lines.append("")
-        lines.append(_receipt_line("   CHANGE", _fmt_amount(change_total, sym), W))
+        lines.append(_receipt_line(_tr_label("   CHANGE"), _fmt_amount(change_total, sym), W))
 
     # VAT (always shown, even when zero)
     vat_amount = getattr(head, "total_vat_amount", 0)
-    lines.append(_receipt_line("   VAT", _fmt_amount(vat_amount, sym), W))
+    lines.append(_receipt_line(_tr_label("   VAT"), _fmt_amount(vat_amount, sym), W))
 
     # ------------------------------------------------------------------
     # Footer
@@ -297,7 +307,8 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
         ==========================================
         Closure: #0001    03/01/2025 10:18
         ID: 20250103-0001
-        Period: 30/10/2024 13:46 to 03/01/2025 10:18
+        From: 30/10/2024 13:46
+        To:   03/01/2025 10:18
         Cashier: John Doe
         Register: Main POS
         ==========================================
@@ -335,12 +346,14 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
           Total                            493.57
         ------------------------------------------
         DOCUMENT TYPES
-          FISCAL_RECEIPT  34 valid   0 cancel
+          FISCAL RECEIPT       34 valid    0 cancel
         ------------------------------------------
         TRANSACTION SUMMARY
           Valid:      34       Cancelled:     0
           Returns:     0       Suspended:     0
         ==========================================
+
+    Labels, numbers and dates follow the language set in settings.toml.
     """
     W = CLOSURE_WIDTH
     SEP = "-" * W
@@ -349,7 +362,7 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     lines: List[str] = []
 
     if not closure_data:
-        lines.append("(no closure data)")
+        lines.append(tr("(no closure data)"))
         return lines
 
     closure = closure_data.get("closure")
@@ -364,7 +377,7 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     # Helper scoped to this receipt
     # ------------------------------------------------------------------
     def cl(left: str, right: str) -> str:
-        return _receipt_line(left, right, W)
+        return _receipt_line(_tr_label(left), right, W)
 
     def m(v: Any) -> str:
         return _fmt_amount(v, sym)
@@ -379,7 +392,7 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     # Header
     # ------------------------------------------------------------------
     lines.append(EQ)
-    lines.append(f"{'END-OF-DAY CLOSURE':^{W}}")
+    lines.append(f"{tr('END-OF-DAY CLOSURE'):^{W}}")
     lines.append(EQ)
 
     if closure:
@@ -396,21 +409,22 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
 
         if closure_start and hasattr(closure_start, "strftime"):
             start_str = closure_start.strftime("%d/%m/%Y %H:%M")
-            lines.append(f"  Period: {start_str} to {end_str}")
+            lines.append("  " + tr(f"From: {start_str}"))
+            lines.append("  " + tr(f"To:   {end_str}"))
 
     if cashier_name:
-        lines.append(f"  Cashier: {cashier_name}"[:W])
+        lines.append(f"  {tr('Cashier')}: {cashier_name}"[:W])
     if pos_name:
-        lines.append(f"  Register: {pos_name}"[:W])
+        lines.append(f"  {tr('Register')}: {pos_name}"[:W])
     if pos_serial:
-        lines.append(f"  Serial: {pos_serial}"[:W])
+        lines.append(f"  {tr('Serial')}: {pos_serial}"[:W])
 
     # ------------------------------------------------------------------
     # Net sales section
     # ------------------------------------------------------------------
     lines.append(EQ)
     lines.append(f"{currency_code.upper():>{W}}")
-    lines.append("NET SALES")
+    lines.append(tr("NET SALES"))
 
     valid_count = totals.get("valid_transaction_count", 0) or 0
     return_count = totals.get("return_transaction_count", 0) or 0
@@ -422,8 +436,8 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     # Returns amount: we don't track this separately yet, show 0
     returns_amount = Decimal("0")
 
-    lines.append(cl(f"  {valid_count:>4}  Sales", m(net_sales_display)))
-    lines.append(cl(f"  {return_count:>4}  Returns", m(returns_amount)))
+    lines.append(cl(f"  {valid_count:>4}  {tr('Sales')}", m(net_sales_display)))
+    lines.append(cl(f"  {return_count:>4}  {tr('Returns')}", m(returns_amount)))
     lines.append(SEP)
 
     lines.append(cl("  Total net sales:", m(net_sales_display)))
@@ -443,14 +457,14 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     total_discount = _dec(totals.get("total_discount_amount", 0))
     if total_discount > Decimal("0"):
         lines.append(SEP)
-        lines.append("DISCOUNTS")
+        lines.append(tr("DISCOUNTS"))
         lines.append(cl("  Total discount:", m(total_discount)))
 
     # ------------------------------------------------------------------
     # Cash balance
     # ------------------------------------------------------------------
     lines.append(SEP)
-    lines.append("CASH BALANCE")
+    lines.append(tr("CASH BALANCE"))
 
     opening_cash = _dec(totals.get("opening_cash_amount", 0)) if closure is None else _dec(getattr(closure, "opening_cash_amount", 0))
     expected_cash = _dec(totals.get("expected_cash_amount", 0))
@@ -487,12 +501,12 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     # VAT summary table
     # ------------------------------------------------------------------
     lines.append(SEP)
-    lines.append("VAT SUMMARY")
+    lines.append(tr("VAT SUMMARY"))
     by_tax = totals.get("by_tax") or {}
     if by_tax:
         # Header row
-        lines.append(f"  {'Rate%':<7}  {'Net':>8}  {'Tax':>8}  {'Gross':>8}")
-        lines.append(f"  {'-'*7}  {'-'*8}  {'-'*8}  {'-'*8}")
+        lines.append(f"  {tr('Rate%'):<7}  {tr('Net'):>9}  {tr('Tax'):>9}  {tr('Gross'):>9}")
+        lines.append(f"  {'-'*7}  {'-'*9}  {'-'*9}  {'-'*9}")
 
         vat_net_total = Decimal("0")
         vat_tax_total = Decimal("0")
@@ -505,14 +519,14 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
             tax_amt = _dec(data.get("tax_amount", 0))
             taxable = _dec(data.get("taxable_amount", 0))
             gross = taxable + tax_amt
-            rate_str = f"{rate:.2f}%"
-            lines.append(f"  {rate_str:>7}  {taxable:>8.2f}  {tax_amt:>8.2f}  {gross:>8.2f}")
+            rate_str = f"{local_amount(rate)}%"
+            lines.append(f"  {rate_str:>7}  {local_amount(taxable):>9}  {local_amount(tax_amt):>9}  {local_amount(gross):>9}")
             vat_net_total += taxable
             vat_tax_total += tax_amt
             vat_gross_total += gross
 
-        lines.append(f"  {'-'*7}  {'-'*8}  {'-'*8}  {'-'*8}")
-        lines.append(f"  {'Total':<7}  {vat_net_total:>8.2f}  {vat_tax_total:>8.2f}  {vat_gross_total:>8.2f}")
+        lines.append(f"  {'-'*7}  {'-'*9}  {'-'*9}  {'-'*9}")
+        lines.append(f"  {tr('Total'):<7}  {local_amount(vat_net_total):>9}  {local_amount(vat_tax_total):>9}  {local_amount(vat_gross_total):>9}")
     else:
         lines.append(cl("  Total tax:", m(total_tax)))
 
@@ -520,14 +534,14 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     # Payment methods
     # ------------------------------------------------------------------
     lines.append(SEP)
-    lines.append("PAYMENT METHODS")
+    lines.append(tr("PAYMENT METHODS"))
     payment_total_all = Decimal("0")
     if by_payment:
         for pt_key, pt_data in sorted(by_payment.items()):
             label = _PAYMENT_TYPE_LABELS.get(str(pt_key), str(pt_key).replace("_", " ").upper())
             amt = _dec(pt_data.get("amount", 0))
             cnt = pt_data.get("count", 0)
-            lines.append(cl(f"  {label} ({cnt})", m(amt)))
+            lines.append(cl(f"  {tr(label)} ({cnt})", m(amt)))
             payment_total_all += amt
     lines.append(SEP)
     lines.append(cl("  Total", m(payment_total_all)))
@@ -538,21 +552,22 @@ def format_closure_lines(closure_data: Dict[str, Any]) -> List[str]:
     by_doc_type = totals.get("by_document_type") or {}
     if by_doc_type:
         lines.append(SEP)
-        lines.append("DOCUMENT TYPES")
+        lines.append(tr("DOCUMENT TYPES"))
         for doc_type, data in sorted(by_doc_type.items()):
             vc = data.get("valid_count", 0)
             cc = data.get("canceled_count", 0)
-            label = str(doc_type).replace("_", " ")
-            lines.append(f"  {label[:22]:<22}  {vc:>3} valid  {cc:>3} cancel"[:W])
+            label = tr_value(str(doc_type)).replace("_", " ")
+            counts = f"{vc:>3} {tr('valid')}  {cc:>3} {tr('cancel')}"
+            lines.append(_receipt_line(f"  {label}", counts, W))
 
     # ------------------------------------------------------------------
     # Transaction summary
     # ------------------------------------------------------------------
     lines.append(SEP)
-    lines.append("TRANSACTION SUMMARY")
+    lines.append(tr("TRANSACTION SUMMARY"))
     suspended = totals.get("suspended_transaction_count", 0) or (getattr(closure, "suspended_transaction_count", 0) if closure else 0)
-    lines.append(f"  {'Valid:':<10}{valid_count:>6}   {'Cancelled:':<12}{canceled_count:>4}")
-    lines.append(f"  {'Returns:':<10}{return_count:>6}   {'Suspended:':<12}{suspended:>4}")
+    lines.append(f"  {tr('Valid:'):<12}{valid_count:>6}   {tr('Cancelled:'):<12}{canceled_count:>4}")
+    lines.append(f"  {tr('Returns:'):<12}{return_count:>6}   {tr('Suspended:'):<12}{suspended:>4}")
 
     # ------------------------------------------------------------------
     # Footer
