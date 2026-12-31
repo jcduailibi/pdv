@@ -12,6 +12,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import (
     QWidget, QLabel, QVBoxLayout, QHBoxLayout, QPushButton, QSpacerItem, QSizePolicy
 )
+from core.i18n import tr
 from data_layer.model import LabelValue
 
 
@@ -37,8 +38,8 @@ class MessageForm(QWidget):
         super().__init__(parent=parent)
         
         self.mode = mode
-        self.message_line1 = message_line1
-        self.message_line2 = message_line2
+        self.message_line1 = tr(message_line1)
+        self.message_line2 = tr(message_line2)
         
         # Window configuration
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Dialog)
@@ -114,14 +115,7 @@ class MessageForm(QWidget):
     def _create_button(self, button_text: str) -> QPushButton:
         """Create a button with label from LabelValue table."""
         # Get button text from LabelValue table
-        try:
-            label_value = LabelValue.filter_by(key=button_text, culture_info="en-GB", is_deleted=False)
-            if label_value and len(label_value) > 0:
-                display_text = label_value[0].value
-            else:
-                display_text = button_text  # Fallback to button_text
-        except Exception:
-            display_text = button_text  # Fallback on error
+        display_text = self._get_label_value(button_text)
         
         button = QPushButton(display_text, self)
         button.setFixedSize(120, 40)
@@ -253,10 +247,10 @@ class MessageForm(QWidget):
         try:
             label_value = LabelValue.filter_by(key=key, culture_info="en-GB", is_deleted=False)
             if label_value and len(label_value) > 0:
-                return label_value[0].value
+                return tr(label_value[0].value)
         except Exception:
             pass
-        return key  # Fallback to key
+        return tr(key)  # Fallback to key
     
     def paintEvent(self, event) -> None:
         """Override paintEvent to draw background based on mode."""

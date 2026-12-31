@@ -20,6 +20,8 @@ from PySide6.QtWidgets import QWidget, QVBoxLayout, QTableWidget, QTableWidgetIt
 from PySide6.QtCore import Qt
 from typing import Optional, Callable, List
 
+from core.i18n import tr, tr_value
+
 
 class PaymentListData:
     """
@@ -121,7 +123,7 @@ class PaymentList(QWidget):
         # Create the primary data display table
         self.table_widget = QTableWidget(self)
         self.table_widget.setColumnCount(2)
-        self.table_widget.setHorizontalHeaderLabels(["Description", "Amount"])
+        self.table_widget.setHorizontalHeaderLabels([tr("Description"), tr("Amount")])
         
         # Configure table behavior and interaction properties
         # Set column widths: Description 65%, Amount 35%
@@ -413,9 +415,9 @@ class PaymentList(QWidget):
         
         # Create description: payment_type (currency)
         if currency:
-            description = f"{payment_type} ({currency})"
+            description = f"{tr_value(payment_type)} ({currency})"
         else:
-            description = payment_type
+            description = tr_value(payment_type)
         
         # Create table display items with proper formatting
         description_item = QTableWidgetItem(description)

@@ -20,6 +20,8 @@ from PySide6.QtWidgets import QTableWidget, QTableWidgetItem, QHeaderView
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont, QColor
 
+from core.i18n import tr, tr_value
+
 
 class DataGrid(QTableWidget):
     """
@@ -27,8 +29,13 @@ class DataGrid(QTableWidget):
     Supports dynamic column and row management with customizable styling.
     """
     
+    # Columns whose cells hold codes or fixed texts written by the system, not user data
+    _CODE_COLUMNS = {"Type", "Status", "Document Type", "Trans. Type", "Active", "Coupon",
+                     "Reason", "Description"}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self._columns = []
         self.setFont(QFont("Verdana", 10))
         
         # Set default properties
@@ -148,7 +155,8 @@ class DataGrid(QTableWidget):
             columns: List of column names (strings)
         """
         self.setColumnCount(len(columns))
-        self.setHorizontalHeaderLabels(columns)
+        self._columns = list(columns)
+        self.setHorizontalHeaderLabels([tr(column) for column in columns])
     
     def set_data(self, data):
         """
@@ -165,11 +173,21 @@ class DataGrid(QTableWidget):
         self.setRowCount(len(data))
         
         for row_idx, row_data in enumerate(data):
-            for col_idx, cell_data in enumerate(row_data):
-                item = QTableWidgetItem(str(cell_data))
+            for col_idx in range(len(row_data)):
+                item = QTableWidgetItem(self._display_text(row_data, col_idx))
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.setItem(row_idx, col_idx, item)
     
+    def _display_text(self, row_data, col_idx):
+        """Return the text shown in a cell, translating field labels and stored codes only."""
+        text = str(row_data[col_idx])
+        if self._columns == ["Field", "Value"]:
+            if col_idx == 0:
+                return tr(text)
+            return tr_value(text) if row_data[0] in self._CODE_COLUMNS else text
+        column = self._columns[col_idx] if col_idx < len(self._columns) else ""
+        return tr_value(text) if column in self._CODE_COLUMNS else text
+
     def add_row(self, row_data):
         """
         Add a single row to the DataGrid
@@ -180,8 +198,8 @@ class DataGrid(QTableWidget):
         row_position = self.rowCount()
         self.insertRow(row_position)
         
-        for col_idx, cell_data in enumerate(row_data):
-            item = QTableWidgetItem(str(cell_data))
+        for col_idx in range(len(row_data)):
+            item = QTableWidgetItem(self._display_text(row_data, col_idx))
             item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             self.setItem(row_position, col_idx, item)
     

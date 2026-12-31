@@ -19,6 +19,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
 from PySide6 import QtWidgets, QtCore
 from PySide6.QtCore import Qt
 
+from core.i18n import tr
+
 
 class KeyboardButton(QtWidgets.QPushButton):
     """ KeyButton class to be used by AlphaNeumericVirtualKeyboard class
@@ -169,10 +171,12 @@ class KeyboardButton(QtWidgets.QPushButton):
         """
         self._key = key
         if key == ' ':
-            self.setText('Space')
+            self.setText(tr('Space'))
             # self.resize(300, 60)
         elif key == '  ':
             self.setText('Enter')
+        elif key == 'Close':
+            self.setText(tr(key))
         else:
             self.setText(key)
 

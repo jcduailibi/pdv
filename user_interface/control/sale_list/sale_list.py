@@ -25,6 +25,8 @@ from typing import List, Optional, Dict, Any
 
 from core.logger import get_logger
 
+from core.i18n import tr, tr_value
+
 logger = get_logger(__name__)
 
 
@@ -109,7 +111,7 @@ class ItemActionPopup(QDialog):
             foreground_color: Text/foreground color in hex format
         """
         super(ItemActionPopup, self).__init__(parent)
-        self.setWindowTitle("Item Actions")
+        self.setWindowTitle(tr("Item Actions"))
         self.setMinimumWidth(300)
         self.setMinimumHeight(150)
         
@@ -120,7 +122,7 @@ class ItemActionPopup(QDialog):
         layout = QVBoxLayout(self)
         
         # Display the selected item name at the top
-        item_label = QLabel(f"Selected item: {item_name}")
+        item_label = QLabel(tr(f"Selected item: {item_name}"))
         item_label.setStyleSheet(f"font-size: 14px; color: #{foreground_color:06x};")
         layout.addWidget(item_label)
         
@@ -128,7 +130,7 @@ class ItemActionPopup(QDialog):
         button_layout = QHBoxLayout()
         
         # Create REPEAT button - repeats the selected row
-        self.repeat_button = QPushButton("REPEAT")
+        self.repeat_button = QPushButton(tr("REPEAT"))
         self.repeat_button.setStyleSheet(f"""
             QPushButton {{
                 background-color: #4a90e2;
@@ -144,7 +146,7 @@ class ItemActionPopup(QDialog):
         button_layout.addWidget(self.repeat_button)
         
         # Create CANCEL button - closes dialog without action
-        self.cancel_button = QPushButton("CANCEL")
+        self.cancel_button = QPushButton(tr("CANCEL"))
         self.cancel_button.setStyleSheet(f"""
             QPushButton {{
                 background-color: #cc6600;
@@ -160,7 +162,7 @@ class ItemActionPopup(QDialog):
         button_layout.addWidget(self.cancel_button)
         
         # Create DELETE button - removes or cancels the item
-        self.delete_button = QPushButton("DELETE")
+        self.delete_button = QPushButton(tr("DELETE"))
         self.delete_button.setStyleSheet(f"""
             QPushButton {{
                 background-color: #aa3333;
@@ -269,14 +271,14 @@ class SaleList(QWidget):
         self.table_widget = QTableWidget(self)
         self.table_widget.setColumnCount(8)
         self.table_widget.setHorizontalHeaderLabels([
-            "Ref ID",       # Database reference ID (hidden from display)
-            "Type",         # Transaction type (PLU, DEPARTMENT, etc.)
-            "Transaction",  # Transaction description (Sale, Return, etc.)
-            "Product Name", # Product or item name
-            "Unit Qty",     # Formatted quantity display
-            "Unit",         # Unit type
-            "Price",        # Unit price
-            "Total"         # Total amount (quantity × price)
+            tr("Ref ID"),       # Database reference ID (hidden from display)
+            tr("Type"),         # Transaction type (PLU, DEPARTMENT, etc.)
+            tr("Transaction"),  # Transaction description (Sale, Return, etc.)
+            tr("Product Name"), # Product or item name
+            tr("Unit Qty"),     # Formatted quantity display
+            tr("Unit"),         # Unit type
+            tr("Price"),        # Unit price
+            tr("Total")         # Total amount (quantity × price)
         ])
         
         # Define column indices as constants for maintainable code
@@ -402,7 +404,7 @@ class SaleList(QWidget):
         
         # Extract product name from the clicked row for popup display
         product_name_item = self.table_widget.item(selected_row, self.COL_NAME_OF_PRODUCT)
-        product_name = product_name_item.text() if product_name_item else "Unknown Product"
+        product_name = product_name_item.text() if product_name_item else tr("Unknown Product")
         
         # Create and display the action selection popup
         popup = ItemActionPopup(self, product_name, self.background_color, self.foreground_color)
@@ -523,11 +525,14 @@ class SaleList(QWidget):
             self.table_widget.setItem(row_index, self.COL_REFERENCE_ID, 
                                     QTableWidgetItem(str(custom_sales_data.reference_id)))
             self.table_widget.setItem(row_index, self.COL_TRANSACTION_TYPE, 
-                                    QTableWidgetItem(custom_sales_data.transaction_type))
+                                    QTableWidgetItem(tr_value(custom_sales_data.transaction_type)))
             self.table_widget.setItem(row_index, self.COL_TRANSACTION, 
-                                    QTableWidgetItem(custom_sales_data.transaction))
+                                    QTableWidgetItem(tr_value(custom_sales_data.transaction)))
+            product_name = custom_sales_data.name_of_product
+            if custom_sales_data.transaction_type != "PLU":
+                product_name = tr_value(product_name)  # Real product names stay as registered
             self.table_widget.setItem(row_index, self.COL_NAME_OF_PRODUCT, 
-                                    QTableWidgetItem(custom_sales_data.name_of_product))
+                                    QTableWidgetItem(product_name))
             self.table_widget.setItem(row_index, self.COL_UNIT_QUANTITY, 
                                     QTableWidgetItem(custom_sales_data.unit_quantity))
             
@@ -580,7 +585,7 @@ class SaleList(QWidget):
             
         # Prevent duplicate subtotals by checking if last row is already a subtotal
         last_transaction_item = self.table_widget.item(self.table_widget.rowCount() - 1, self.COL_TRANSACTION)
-        if last_transaction_item and last_transaction_item.text() == "Subtotal":
+        if last_transaction_item and last_transaction_item.text() == tr_value("Subtotal"):
             return False
         
         # Auto-calculate subtotal if not provided

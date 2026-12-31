@@ -16,6 +16,7 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """
 
+from core.i18n import tr
 from data_layer.model import Form, FormControl
 from data_layer.model.definition.form_control_tab import FormControlTab
 from data_layer.enums import FormName
@@ -85,7 +86,7 @@ class DynamicFormRenderer:
                 return default
         
         return {
-            'name': self.form.caption or self.form.name or 'SaleFlex',
+            'name': tr(self.form.caption or self.form.name or 'SaleFlex'),
             'functionality': self.form.function or 'NONE',
             'login_required': self.form.need_login or False,
             'toolbar': self.form.show_in_taskbar or False,
@@ -127,7 +128,7 @@ class DynamicFormRenderer:
             if control.fk_parent_id == toolbar_control.id:
                 if 'back' in control.name.lower():
                     toolbar_settings['button']['back'] = {
-                        'caption': control.caption1 or 'Back',
+                        'caption': tr(control.caption1 or 'Back'),
                         'image': control.image or ''
                     }
         
@@ -252,8 +253,8 @@ class DynamicFormRenderer:
             {
                 'id': str(t.id),
                 'tab_index': t.tab_index,
-                'tab_title': t.tab_title or '',
-                'tab_tooltip': t.tab_tooltip or '',
+                'tab_title': tr(t.tab_title or ''),
+                'tab_tooltip': tr(t.tab_tooltip or ''),
                 'back_color': t.back_color,
                 'fore_color': t.fore_color,
             }
@@ -289,7 +290,7 @@ class DynamicFormRenderer:
         design = {
             'type': control.type.lower(),
             'name': control.name,
-            'caption': control.caption1 or '',
+            'caption': tr(control.caption1 or ''),
             'location_x': control.location_x or 0,
             'location_y': control.location_y or 0,
             'width': control.width or 0,
@@ -308,7 +309,7 @@ class DynamicFormRenderer:
         elif control.type.lower() == 'textbox':
             design.update({
                 'field_name': control.name,
-                'place_holder': control.caption1 or '',
+                'place_holder': tr(control.caption1 or ''),
                 'input_type': control.input_type.lower() if control.input_type else 'alphanumeric',
                 'alignment': control.text_alignment.lower() if control.text_alignment else 'left',
                 'font_size': int(control.font_size) if control.font_size else 12,
@@ -330,7 +331,7 @@ class DynamicFormRenderer:
                 design['function'] = control.form_control_function1 or 'NONE'
             # Second function and caption for dual-function buttons (FUNC switches labels)
             design['function2'] = control.form_control_function2 or None
-            design['caption2'] = control.caption2 or None
+            design['caption2'] = tr(control.caption2) or None
             # Add font information
             design['font'] = control.font or 'Verdana'
             # Add font_auto_height setting

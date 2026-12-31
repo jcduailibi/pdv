@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
 
 from user_interface.control.textbox import TextBox
 
+from core.i18n import tr
+
 
 class DiscountInputDialog(QDialog):
     """
@@ -91,7 +93,7 @@ class DiscountInputDialog(QDialog):
 
         h_lay = QHBoxLayout(header)
         h_lay.setContentsMargins(16, 12, 16, 12)
-        title_lbl = QLabel(title_text, header)
+        title_lbl = QLabel(tr(title_text), header)
         title_lbl.setFont(QFont("Tahoma", 14, QFont.Bold))
         title_lbl.setStyleSheet("color: #FFFFFF; background: transparent;")
         title_lbl.setAlignment(Qt.AlignCenter)
@@ -118,7 +120,7 @@ class DiscountInputDialog(QDialog):
             max_fmt = f"{self.max_value:.{self.decimal_places}f}"
             range_text = f"Enter amount: {fmt} – {max_fmt}"
 
-        range_lbl = QLabel(range_text, info_widget)
+        range_lbl = QLabel(tr(range_text), info_widget)
         range_lbl.setFont(QFont("Tahoma", 10))
         range_lbl.setStyleSheet("color: #B0BEC5; background: transparent;")
         range_lbl.setAlignment(Qt.AlignCenter)
@@ -207,7 +209,7 @@ class DiscountInputDialog(QDialog):
         return btn
 
     def _make_action_button(self, label: str, bg: str, fg: str) -> QPushButton:
-        btn = QPushButton(label)
+        btn = QPushButton(tr(label))
         btn.setFocusPolicy(Qt.NoFocus)
         btn.setFont(QFont("Tahoma", 13, QFont.Bold))
         btn.setFixedHeight(50)

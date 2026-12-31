@@ -24,6 +24,8 @@ from PySide6.QtWidgets import QStatusBar, QLabel
 from core.logger import get_logger
 from data_layer.auto_save import AutoSaveModel, AutoSaveDict
 
+from core.i18n import tr, tr_value
+
 logger = get_logger(__name__)
 
 
@@ -133,11 +135,11 @@ class StatusBar(QStatusBar):
                     
                     transaction_info = []
                     if document_type:
-                        transaction_info.append(f"Doc: {document_type}")
+                        transaction_info.append(f"{tr('Doc')}: {tr_value(document_type)}")
                     if transaction_type:
-                        transaction_info.append(f"Type: {transaction_type}")
+                        transaction_info.append(f"{tr('Type')}: {tr_value(transaction_type)}")
                     if receipt_number is not None:
-                        transaction_info.append(f"Receipt: {receipt_number}")
+                        transaction_info.append(f"{tr('Receipt')}: {receipt_number}")
                     
                     if transaction_info:
                         info_parts.append(" | ".join(transaction_info))
@@ -160,16 +162,16 @@ class StatusBar(QStatusBar):
                     
                     closure_number = getattr(closure_obj, 'closure_number', None)
                     if closure_number is not None:
-                        info_parts.append(f"Closure: {closure_number}")
+                        info_parts.append(f"{tr('Closure')}: {closure_number}")
         except Exception:
             pass
         
         # Show active sale customer name
         try:
             customer_name = getattr(self.app, 'current_sale_customer_name', None)
-            info_parts.append(customer_name if customer_name else "Walk-in")
+            info_parts.append(tr(customer_name if customer_name else "Walk-in"))
         except Exception:
-            info_parts.append("Walk-in")
+            info_parts.append(tr("Walk-in"))
 
         # Show pending quantity multiplier (set by X / quantity button)
         try:

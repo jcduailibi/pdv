@@ -62,7 +62,7 @@ class Button(QPushButton):
             return
         
         # Get button dimensions (accounting for padding)
-        button_width = self.width() - 10  # Subtract padding
+        button_width = self.width() - 14  # Subtract padding (5) and border (2) on each side
         button_height = self.height() - 10  # Subtract padding
         
         if button_width <= 0 or button_height <= 0:

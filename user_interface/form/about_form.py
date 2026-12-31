@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
 )
 from settings.settings import Settings
 
+from core.i18n import tr
+
 
 class AboutForm(QWidget):
     """Professional about dialog-like form for SaleFlex.PyPOS.
@@ -55,7 +57,7 @@ class AboutForm(QWidget):
             "padding: 8px;"
         )
 
-        self._version_label = QLabel(f"Version {Settings().app_version}", self)
+        self._version_label = QLabel(tr(f"Version {Settings().app_version}"), self)
         self._version_label.setAlignment(Qt.AlignHCenter)
         self._version_label.setFont(QFont("Segoe UI", 13))
         self._version_label.setStyleSheet(
@@ -167,7 +169,7 @@ class AboutForm(QWidget):
         Args:
             message: Text to display in the message area.
         """
-        self._message_label.setText(message or "")
+        self._message_label.setText(tr(message or ""))
         # Ensure message is immediately visible and pause very briefly
         self._message_label.repaint()
         QGuiApplication.processEvents()

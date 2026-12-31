@@ -51,6 +51,13 @@ class Settings:
         return "standalone"
 
     @property
+    def language(self) -> str:
+        """Return the screen language: 'en' (default) | 'pt-BR'."""
+        if isinstance(self.app, dict):
+            return str(self.app.get("language", "en"))
+        return "en"
+
+    @property
     def terminal_code(self) -> str:
         """Return this terminal's unique code (unique within a store)."""
         if isinstance(self.app, dict):

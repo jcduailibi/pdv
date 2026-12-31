@@ -22,6 +22,8 @@ from PySide6.QtGui import QFont, QFontMetrics
 from decimal import Decimal, InvalidOperation
 from typing import Optional, Callable
 
+from core.i18n import tr
+
 
 class AmountTable(QWidget):
     """
@@ -89,7 +91,7 @@ class AmountTable(QWidget):
         self.table_widget = QTableWidget(5, 2, self)  # 5 rows, 2 columns
         
         # Set column headers
-        self.table_widget.setHorizontalHeaderLabels(["Description", "Amount"])
+        self.table_widget.setHorizontalHeaderLabels([tr("Description"), tr("Amount")])
         
         # Set row data
         self._setup_table_rows()
@@ -104,11 +106,11 @@ class AmountTable(QWidget):
         """Setup the table rows with labels and initial values."""
         # Row labels and initial values
         rows_data = [
-            ("Sales Amount:", "0.00"),
-            ("Discount Amount:", "0.00"),
-            ("Net Amount:", "0.00"),
-            ("Payment Amount:", "0.00"),
-            ("Balance Amount:", "0.00")
+            (tr("Sales Amount:"), "0.00"),
+            (tr("Discount Amount:"), "0.00"),
+            (tr("Net Amount:"), "0.00"),
+            (tr("Payment Amount:"), "0.00"),
+            (tr("Balance Amount:"), "0.00")
         ]
         
         # Set default font

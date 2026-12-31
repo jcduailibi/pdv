@@ -611,7 +611,7 @@ class PaymentEvent:
                     except Exception:
                         pass
                 elif PaymentService.remaining_balance(self.document_data) > 0:
-                    self._warn_operator("Pagamento NÃO registrado", "Tente novamente.")
+                    self._warn_operator("Payment not recorded", "Please try again.")
                 return False
             
             # Update UI controls
@@ -730,9 +730,9 @@ class PaymentEvent:
                 cashier_id=getattr(self.cashier_data, "id", None),
             ):
                 self._warn_operator(
-                    "Venda NÃO gravada",
-                    "Não cobre de novo: o pagamento já está registrado. "
-                    "Toque em uma forma de pagamento para tentar gravar outra vez.",
+                    "Sale not saved",
+                    "Do not charge again: the payment is already recorded. "
+                    "Tap a payment method to try saving it again.",
                 )
                 return False
 

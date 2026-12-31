@@ -17,6 +17,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
+from core.i18n import tr
+
 
 class CouponInputDialog(QDialog):
     """Alphanumeric coupon or barcode entry; Enter confirms."""
@@ -32,16 +34,16 @@ class CouponInputDialog(QDialog):
         self.setFixedSize(self._W, self._H)
 
         layout = QVBoxLayout(self)
-        title = QLabel("Coupon / promotion code")
+        title = QLabel(tr("Coupon / promotion code"))
         title.setFont(QFont("Tahoma", 12, QFont.Weight.Bold))
         layout.addWidget(title)
 
-        hint = QLabel("Type a code, paste, or scan (barcode).")
+        hint = QLabel(tr("Type a code, paste, or scan (barcode)."))
         hint.setWordWrap(True)
         layout.addWidget(hint)
 
         self._edit = QLineEdit(self)
-        self._edit.setPlaceholderText("Code or barcode")
+        self._edit.setPlaceholderText(tr("Code or barcode"))
         self._edit.setMaxLength(200)
         if initial_text:
             self._edit.setText(initial_text.strip())
@@ -49,10 +51,10 @@ class CouponInputDialog(QDialog):
         layout.addWidget(self._edit)
 
         row = QHBoxLayout()
-        apply_btn = QPushButton("APPLY")
+        apply_btn = QPushButton(tr("APPLY"))
         apply_btn.setMinimumHeight(40)
         apply_btn.clicked.connect(self._on_apply)
-        cancel_btn = QPushButton("CANCEL")
+        cancel_btn = QPushButton(tr("CANCEL"))
         cancel_btn.setMinimumHeight(40)
         cancel_btn.clicked.connect(self.reject)
         row.addWidget(apply_btn)
