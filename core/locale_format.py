@@ -88,7 +88,7 @@ def field_kind(model_instance, field_name: str) -> str:
         python_type = type(model_instance).__table__.columns[field_name].type.python_type
     except (AttributeError, KeyError, NotImplementedError):
         return ""
-    if issubclass(python_type, (Decimal, float)):
+    if python_type is int or issubclass(python_type, (Decimal, float)):
         return "number"
     return "date" if issubclass(python_type, date) else ""
 

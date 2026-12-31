@@ -594,178 +594,162 @@ class GeneralEvent:
                 logger.warning("[SAVE_CHANGES] ⚠ Forms with SAVE button must have at least one PANEL")
                 return False
             
-            # Process each panel
+            # Convert every panel first, so that nothing is saved while a field is invalid
+            pending = []
+            invalid_fields = []
             all_saved = True
             for panel_name, panel in panels.items():
-                logger.debug("\n[SAVE_CHANGES] Processing panel: %s", panel_name)
-                
-                # Check if panel is still valid before processing
                 try:
                     _ = panel.get_content_widget() if hasattr(panel, 'get_content_widget') else None
-                except RuntimeError:
-                    logger.warning("[SAVE_CHANGES] ⚠ Panel '%s' widget already deleted, skipping", panel_name)
-                    all_saved = False
-                    continue
-                
-                # Get all textbox values from this panel
-                try:
                     textbox_values = window.get_panel_textbox_values(panel_name)
                 except RuntimeError as e:
-                    logger.error("[SAVE_CHANGES] ⚠ Error getting textbox values from panel '%s': %s", panel_name, e)
+                    logger.error("[SAVE_CHANGES] ✗ Cannot read panel '%s': %s", panel_name, e)
                     all_saved = False
                     continue
-                logger.debug("[SAVE_CHANGES] Collected %s field values from panel %s", len(textbox_values), panel_name)
-                
+
                 if not textbox_values:
                     logger.warning("[SAVE_CHANGES] ⚠ No textbox values found in panel %s", panel_name)
                     continue
-                
-                # Convert panel name to model class name
-                # Panel name is uppercase (e.g., "POS_SETTINGS")
-                # Model class name is PascalCase (e.g., "PosSettings")
+
+                # Panel name (e.g. "POS_SETTINGS") matches the model class (e.g. "PosSettings")
+                from data_layer.model.definition import __all__ as model_names
+                import data_layer.model.definition as model_module
+
                 model_class_name = self._panel_name_to_model_class(panel_name)
-                logger.debug("[SAVE_CHANGES] Model class name: %s", model_class_name)
-                
-                # Get model class dynamically
+                if model_class_name not in model_names:
+                    logger.error("[SAVE_CHANGES] ✗ Model class '%s' not found in model definitions", model_class_name)
+                    all_saved = False
+                    continue
+                model_class = getattr(model_module, model_class_name)
+                model_instance = self._get_model_instance(model_class_name, model_class)
+                if not model_instance:
+                    logger.error("[SAVE_CHANGES] ✗ Could not get or create %s instance", model_class_name)
+                    all_saved = False
+                    continue
+
+                changes = {}
+                for field_name, field_value in textbox_values.items():
+                    if not hasattr(model_instance, field_name):
+                        continue
+                    old_value = getattr(model_instance, field_name, None)
+                    try:
+                        new_value = self._convert_field_value(
+                            model_class.__table__.columns.get(field_name), field_value, old_value
+                        )
+                    except ValueError as e:
+                        logger.error("[SAVE_CHANGES] ✗ Invalid value for %s.%s: %s", model_class_name, field_name, e)
+                        invalid_fields.append(field_name)
+                        continue
+                    if old_value != new_value:
+                        changes[field_name] = new_value
+                pending.append((model_class_name, model_instance, changes))
+
+            if invalid_fields:
+                self._warn_invalid_fields(invalid_fields)
+                return False
+
+            for model_class_name, model_instance, changes in pending:
+                if not changes:
+                    logger.debug("[SAVE_CHANGES] No fields changed for %s", model_class_name)
+                    continue
+                old_values = {name: getattr(model_instance, name, None) for name in changes}
                 try:
-                    # Import model definition module
-                    from data_layer.model.definition import __all__ as model_names
-                    import data_layer.model.definition as model_module
-                    
-                    if model_class_name not in model_names:
-                        logger.error("[SAVE_CHANGES] ✗ Model class '%s' not found in model definitions", model_class_name)
-                        all_saved = False
-                        continue
-                    
-                    model_class = getattr(model_module, model_class_name)
-                    logger.debug("[SAVE_CHANGES] Found model class: %s", model_class.__name__)
-                    
-                    # Get the model instance to update
-                    # Try to get from CurrentData cache first (for commonly used models)
-                    model_instance = self._get_model_instance(model_class_name, model_class)
-                    
-                    if not model_instance:
-                        logger.error("[SAVE_CHANGES] ✗ Could not get or create %s instance", model_class_name)
-                        all_saved = False
-                        continue
-                    
-                    # Update model fields with textbox values
-                    updated_fields = []
-                    for field_name, field_value in textbox_values.items():
-                        if hasattr(model_instance, field_name):
-                            # Convert value based on field type
-                            old_value = getattr(model_instance, field_name, None)
-                            
-                            # Get field type from model
-                            field_type = type(getattr(model_instance, field_name, None))
-                            
-                            # Convert value to appropriate type.
-                            # IMPORTANT: bool check must come BEFORE int check because
-                            # bool is a subclass of int in Python: isinstance(False, int) == True.
-                            # Using type() instead of isinstance() avoids the subclass trap.
-                            stripped = field_value.strip()
-                            if type(old_value) is bool or field_type is bool:
-                                if stripped == "":
-                                    # Empty bool -> False (0); never None to satisfy NOT NULL
-                                    new_value = False
-                                else:
-                                    new_value = stripped.lower() in ('true', '1', 'yes', 'on')
-                            elif type(old_value) is int or field_type is int:
-                                if stripped == "":
-                                    # Empty int field: skip rather than guess a default
-                                    continue
-                                try:
-                                    new_value = int(stripped)
-                                except ValueError:
-                                    logger.error("[SAVE_CHANGES] ⚠ Cannot convert '%s' to int for field '%s', skipping", field_value, field_name)
-                                    continue
-                            elif isinstance(old_value, Decimal):
-                                try:
-                                    col = model_class.__table__.columns.get(field_name)
-                                except Exception:
-                                    col = None
-                                if stripped == "":
-                                    if col is not None and col.nullable:
-                                        new_value = None
-                                    else:
-                                        continue
-                                else:
-                                    try:
-                                        new_value = Decimal(stripped)
-                                    except (InvalidOperation, ValueError):
-                                        logger.error(
-                                            "[SAVE_CHANGES] ⚠ Cannot convert '%s' to Decimal for field '%s', skipping",
-                                            field_value,
-                                            field_name,
-                                        )
-                                        continue
-                            elif old_value is None and stripped != "" and model_class_name == "LoyaltyProgram" and field_name == "point_expiry_days":
-                                try:
-                                    new_value = int(stripped)
-                                except ValueError:
-                                    logger.error("[SAVE_CHANGES] ⚠ Invalid int for point_expiry_days: %s", field_value)
-                                    continue
-                            elif (
-                                old_value is None
-                                and stripped != ""
-                                and model_class_name == "LoyaltyRedemptionPolicy"
-                                and field_name == "minimum_points_to_redeem"
-                            ):
-                                try:
-                                    new_value = int(stripped)
-                                except ValueError:
-                                    logger.error("[SAVE_CHANGES] ⚠ Invalid int for minimum_points_to_redeem: %s", field_value)
-                                    continue
-                            else:
-                                # String fields: use empty string instead of None so that
-                                # NOT NULL columns do not cause a constraint violation.
-                                if (
-                                    stripped == ""
-                                    and model_class_name == "LoyaltyProgram"
-                                    and field_name == "point_expiry_days"
-                                ):
-                                    new_value = None
-                                elif (
-                                    stripped == ""
-                                    and model_class_name == "LoyaltyRedemptionPolicy"
-                                    and field_name == "minimum_points_to_redeem"
-                                ):
-                                    new_value = None
-                                else:
-                                    new_value = stripped
-                            
-                            # Only update if value changed
-                            if old_value != new_value:
-                                setattr(model_instance, field_name, new_value)
-                                updated_fields.append(field_name)
-                                logger.debug("[SAVE_CHANGES]   Updated %s: %s -> %s", field_name, old_value, new_value)
-                    
-                    if updated_fields:
-                        # Save the model
-                        model_instance.save()
-                        logger.info("[SAVE_CHANGES] ✓ Saved %s field(s) to %s", len(updated_fields), model_class_name)
-                        
-                        # Update cache if this is a cached model
-                        self._update_model_cache(model_class_name, model_instance)
-                    else:
-                        logger.warning("[SAVE_CHANGES] ⚠ No fields changed for %s", model_class_name)
-                    
+                    for field_name, new_value in changes.items():
+                        setattr(model_instance, field_name, new_value)
+                    model_instance.save()
                 except Exception as e:
                     logger.error("[SAVE_CHANGES] ✗ Error saving %s: %s", model_class_name, e)
                     all_saved = False
+                    # The instance may be a cache in use: do not keep values that were not stored
+                    for field_name, old_value in old_values.items():
+                        setattr(model_instance, field_name, old_value)
                     continue
-            
+                logger.info("[SAVE_CHANGES] ✓ Saved %s field(s) to %s", len(changes), model_class_name)
+                self._update_model_cache(model_class_name, model_instance)
+
             if all_saved:
-                logger.info("\n[SAVE_CHANGES] ✓ All panels saved successfully")
+                logger.info("[SAVE_CHANGES] ✓ All panels saved successfully")
             else:
-                logger.error("\n[SAVE_CHANGES] ⚠ Some panels had errors during save")
-            
+                self._warn_not_saved(
+                    "Some changes were not saved",
+                    "Check the data and try again. If it happens again, see the log file.",
+                )
             return all_saved
-            
+
         except Exception as e:
             logger.error("[SAVE_CHANGES] ✗ Error in save_changes: %s", e)
+            self._warn_not_saved(
+                "Some changes were not saved",
+                "Check the data and try again. If it happens again, see the log file.",
+            )
             return False
-    
+
+    @staticmethod
+    def _convert_field_value(column, text, old_value):
+        """
+        Convert the text of an input field to the type of its database column.
+
+        An empty number becomes None ("not set") when the column allows it.
+
+        Raises:
+            ValueError: If the text does not fit the column.
+        """
+        text = text.strip()
+        try:
+            python_type = column.type.python_type
+        except (AttributeError, NotImplementedError):
+            python_type = str
+
+        if python_type is bool:
+            return text.lower() in ('true', '1', 'yes', 'on')
+        if python_type in (int, float, Decimal):
+            if not text:
+                if column.nullable:
+                    return None
+                raise ValueError("a value is required")
+            if python_type is int:
+                return int(text)
+            try:
+                number = Decimal(text)
+            except InvalidOperation as exc:
+                raise ValueError(f"'{text}' is not a number") from exc
+            if not number.is_finite():
+                raise ValueError(f"'{text}' is not a number")
+            return number
+        if not text and old_value is None and column is not None and column.nullable:
+            return None
+        return text
+
+    def _warn_invalid_fields(self, field_names):
+        """Tell the operator which fields must be fixed, using the labels shown on the form."""
+        from core.i18n import tr
+        from data_layer.model import FormControl
+
+        labels = []
+        for field_name in field_names[:4]:
+            label = field_name
+            try:
+                controls = FormControl.filter_by(
+                    fk_form_id=self.current_form_id, name=f"LBL_{field_name.upper()}", is_deleted=False
+                )
+                if controls and controls[0].caption1:
+                    label = tr(controls[0].caption1).rstrip(": ")
+            except Exception as e:
+                logger.warning("[SAVE_CHANGES] Label of field '%s' not found: %s", field_name, e)
+            labels.append(label)
+        if len(field_names) > len(labels):
+            labels.append("...")
+        self._warn_not_saved("Nothing was saved", "Check these fields:\n" + "\n".join(labels))
+
+    def _warn_not_saved(self, title, message):
+        """Show a blocking error dialog; never raises."""
+        try:
+            from user_interface.form.message_form import MessageForm
+
+            MessageForm.show_error(self.interface.window, title, message)
+        except Exception as e:
+            logger.error("[SAVE_CHANGES] Could not show warning '%s': %s", title, e)
+
     def _panel_name_to_model_class(self, panel_name):
         """
         Convert panel name to model class name.
@@ -1171,7 +1155,6 @@ class GeneralEvent:
 
         from data_layer.model import Cashier as CashierModel
         from data_layer.enums import ControlName
-        # no=0 ensures integer type inference works correctly in _save_changes_event.
         new_cashier = CashierModel(no=0, is_administrator=False, is_active=False)
         self._editing_cashier = new_cashier
         self._is_adding_new_cashier = True
