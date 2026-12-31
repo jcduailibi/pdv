@@ -139,6 +139,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
 
         # Idempotent UI schema patches (e.g. new grids on existing databases)
         from data_layer.db_init_data.campaign import (
+            ensure_sample_campaigns_inactive,
             ensure_sample_coupon_welcome_demo,
             ensure_welcome10_demo_campaign_product,
         )
@@ -160,6 +161,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
         with _db.get_session() as _session:
             ensure_password_hashes(_session)
             ensure_transaction_discount_type_campaign(_session)
+            ensure_sample_campaigns_inactive(_session)
             ensure_welcome10_demo_campaign_product(_session)
             ensure_sample_coupon_welcome_demo(_session)
             ensure_sale_form_coupon_button(_session)

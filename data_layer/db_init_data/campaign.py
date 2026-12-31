@@ -29,6 +29,15 @@ from core.logger import get_logger
 
 logger = get_logger(__name__)
 
+# Descriptions the sample campaigns had when they were created already active.
+_OLD_SAMPLE_DESCRIPTIONS = {
+    "WELCOME10": "10% discount for new customers on first purchase",
+    "BASKET100": "Get 10 TL discount when you spend 100 TL or more",
+    "HAPPYHOUR": "20% discount between 15:00-18:00",
+    "BUY2GET1": "Buy 2 products, get 1 free",
+}
+_SAMPLE_PREFIX = "Sample campaign: "
+
 def _insert_campaign_types(session: Session):
     """
     Insert default campaign types
@@ -125,7 +134,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
         Campaign(
             code="WELCOME10",
             name="Welcome Discount 10%",
-            description="10% discount for new customers on first purchase",
+            description=_SAMPLE_PREFIX + _OLD_SAMPLE_DESCRIPTIONS["WELCOME10"],
             fk_campaign_type_id=product_discount_type.id if product_discount_type else None,
             discount_type="PERCENTAGE",
             discount_percentage=10.0,
@@ -134,7 +143,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
             priority=5,
             is_combinable=False,
             usage_limit_per_customer=1,
-            is_active=True,
+            is_active=False,
             is_auto_apply=False,
             requires_coupon=True,
             notification_message="Welcome! Enjoy 10% off your first purchase!",
@@ -143,7 +152,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
         Campaign(
             code="BASKET100",
             name="Spend 100 Get 10 Off",
-            description="Get 10 TL discount when you spend 100 TL or more",
+            description=_SAMPLE_PREFIX + _OLD_SAMPLE_DESCRIPTIONS["BASKET100"],
             fk_campaign_type_id=basket_discount_type.id if basket_discount_type else None,
             discount_type="FIXED_AMOUNT",
             discount_value=10.0,
@@ -152,7 +161,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
             end_date=campaign_end,
             priority=3,
             is_combinable=True,
-            is_active=True,
+            is_active=False,
             is_auto_apply=True,
             requires_coupon=False,
             notification_message="Spend 100 TL, save 10 TL!",
@@ -161,7 +170,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
         Campaign(
             code="HAPPYHOUR",
             name="Happy Hour 20% Off",
-            description="20% discount between 15:00-18:00",
+            description=_SAMPLE_PREFIX + _OLD_SAMPLE_DESCRIPTIONS["HAPPYHOUR"],
             fk_campaign_type_id=time_based_type.id if time_based_type else None,
             discount_type="PERCENTAGE",
             discount_percentage=20.0,
@@ -172,7 +181,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
             days_of_week="1,2,3,4,5",  # Monday to Friday
             priority=4,
             is_combinable=False,
-            is_active=True,
+            is_active=False,
             is_auto_apply=True,
             requires_coupon=False,
             notification_message="Happy Hour! Get 20% off between 3-6 PM!",
@@ -181,7 +190,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
         Campaign(
             code="BUY2GET1",
             name="Buy 2 Get 1 Free",
-            description="Buy 2 products, get 1 free",
+            description=_SAMPLE_PREFIX + _OLD_SAMPLE_DESCRIPTIONS["BUY2GET1"],
             fk_campaign_type_id=buy_x_get_y_type.id if buy_x_get_y_type else None,
             discount_type="BUY_X_GET_Y",
             buy_quantity=2,
@@ -190,7 +199,7 @@ def _insert_sample_campaigns(session: Session, admin_cashier_id):
             end_date=campaign_end,
             priority=6,
             is_combinable=False,
-            is_active=True,
+            is_active=False,
             is_auto_apply=True,
             requires_coupon=False,
             notification_message="Buy 2 Get 1 Free!",
@@ -280,6 +289,25 @@ def _insert_welcome10_campaign_product(session: Session) -> None:
         )
     )
     session.commit()
+
+
+def ensure_sample_campaigns_inactive(session: Session) -> None:
+    """Switch off, only once, the sample campaigns of databases that had them active.
+
+    The new description marks the ones already handled, so a campaign that the user
+    activates again on purpose stays active.
+    """
+    changed = []
+    for code, description in _OLD_SAMPLE_DESCRIPTIONS.items():
+        for campaign in session.query(Campaign).filter(
+            Campaign.code == code, Campaign.description == description, Campaign.is_deleted.is_(False)
+        ):
+            campaign.is_active = False
+            campaign.description = _SAMPLE_PREFIX + description
+            changed.append(code)
+    if changed:
+        session.commit()
+        logger.info("✓ Sample campaigns switched off: %s", ", ".join(changed))
 
 
 def ensure_welcome10_demo_campaign_product(session: Session) -> None:
