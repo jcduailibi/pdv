@@ -23,11 +23,12 @@ from collections import defaultdict
 from core.logger import get_logger
 from data_layer.engine import Engine
 from data_layer.enums import EventName
-from pos.peripherals import get_default_pos_printer
+from pos.peripherals import get_default_cash_drawer, get_default_pos_printer
 
 logger = get_logger(__name__)
 
 from data_layer.model import (
+    CashMovement,
     TransactionHead,
     TransactionHeadTemp,
     TransactionSequence,
@@ -183,6 +184,7 @@ class ClosureEvent:
             # Aggregate totals from non-pending heads only
             totals = self._aggregate_closure_totals(head_ids, heads)
             totals["suspended_transaction_count"] = suspended_transaction_count
+            self._add_cash_movements(current_closure_number, totals)
 
             # Compare the cash counted by the cashier with the expected amount
             if not self._count_drawer_cash(current_closure_number, totals):
@@ -320,17 +322,7 @@ class ClosureEvent:
         have been updated, so every field is final.
         """
         try:
-            # Resolve currency code from product_data cache
-            currency_code = "GBP"
-            if self.product_data:
-                for cur in self.product_data.get("Currency", []):
-                    if cur.id == base_currency_id:
-                        currency_code = (
-                            getattr(cur, "sign", None)
-                            or getattr(cur, "currency_code", None)
-                            or "GBP"
-                        )
-                        break
+            currency_code = self._currency_code(base_currency_id)
 
             cashier_name = ""
             if self.cashier_data:
@@ -517,7 +509,8 @@ class ClosureEvent:
         """
         Ask for the opening cash of the day when the cashier enters the SALE form.
 
-        It is asked once per closure and only while the closure has no sale. If the
+        It is asked once per closure and only while the closure has no sale
+        and no cash put in or taken out (that cash is already registered). If the
         cashier cancels, the sale screen stays usable and the question comes back the
         next time the form is opened.
         """
@@ -526,6 +519,8 @@ class ClosureEvent:
 
         closure = (self.closure or {}).get("closure")
         if closure is None or closure.closure_end_time or closure.total_document_count or closure.opening_cash_amount:
+            return
+        if closure.paid_in_count or closure.paid_out_count:
             return
         if getattr(self, "_opening_cash_closure_id", None) == closure.id:
             return
@@ -556,6 +551,113 @@ class ClosureEvent:
                 "The opening cash was not saved",
                 "Check the data and try again. If it happens again, see the log file.",
             )
+
+    def _cash_in_event(self) -> bool:
+        """Register cash put into the drawer without a sale."""
+        return self._register_cash_movement(CashMovement.TYPE_IN)
+
+    def _cash_out_event(self) -> bool:
+        """Register cash taken out of the drawer without a sale."""
+        return self._register_cash_movement(CashMovement.TYPE_OUT)
+
+    def _register_cash_movement(self, movement_type: str) -> bool:
+        """
+        Ask for the amount, store the movement in the open closure and print its slip.
+
+        The movement and the closure totals are committed together.
+
+        Returns:
+            bool: True if the movement was stored.
+        """
+        from user_interface.form.discount_input_dialog import DiscountInputDialog
+        from user_interface.form.message_form import MessageForm
+
+        if not self.login_succeed or not self.cashier_data:
+            self._show_closure_error("Not logged in", "Please log in first.")
+            return False
+        closure = (self.closure or {}).get("closure")
+        if closure is None or closure.closure_end_time:
+            self._warn_not_saved("Nothing was saved", "There is no open closure.")
+            return False
+
+        is_deposit = movement_type == CashMovement.TYPE_IN
+        while True:
+            entered = DiscountInputDialog.show_cash_movement(self.interface.window, is_deposit)
+            if entered is None:
+                return False
+            title = f"Cash in: {entered:.2f}" if is_deposit else f"Cash out: {entered:.2f}"
+            if MessageForm.show_question(self.interface.window, title, "Is this amount correct?") == "YES":
+                break
+
+        amount = Decimal(str(entered)).quantize(Decimal("0.01"))
+        delta = amount if is_deposit else -amount
+        prefix = "paid_in" if is_deposit else "paid_out"
+
+        def money(name):
+            return Decimal(str(getattr(closure, name) or 0))
+
+        new_values = {
+            f"{prefix}_count": (getattr(closure, f"{prefix}_count") or 0) + 1,
+            f"{prefix}_total": money(f"{prefix}_total") + amount,
+            "expected_cash_amount": money("expected_cash_amount") + delta,
+            "closing_cash_amount": money("closing_cash_amount") + delta,
+        }
+        movement = CashMovement()
+        movement.fk_closure_id = closure.id
+        movement.fk_cashier_id = self.cashier_data.id
+        movement.movement_type = movement_type
+        movement.amount = amount
+        movement.movement_time = datetime.now()
+        try:
+            with Engine().get_session() as session:
+                session.add(movement)
+                updated = session.query(Closure).filter(
+                    Closure.id == closure.id, Closure.closure_end_time.is_(None)
+                ).update(new_values, synchronize_session=False)
+                if updated != 1:
+                    raise RuntimeError("the open closure was not found")
+                session.commit()
+        except Exception as e:
+            logger.error("[CASH_MOVEMENT] Could not save the movement: %s", e)
+            self._warn_not_saved(
+                "Nothing was saved",
+                "Check the data and try again. If it happens again, see the log file.",
+            )
+            return False
+
+        for name, value in new_values.items():
+            setattr(closure, name, value)
+        logger.info("[CASH_MOVEMENT] %s registered in closure %s", movement_type, closure.closure_number)
+        try:
+            get_default_cash_drawer().open_drawer(f"CASH_{movement_type}")
+            get_default_pos_printer().print_cash_movement_document({
+                "is_deposit": is_deposit,
+                "amount": amount,
+                "time": movement.movement_time,
+                "closure_number": closure.closure_number,
+                "currency_code": self._currency_code(closure.fk_base_currency_id),
+                "cashier_name": getattr(self.cashier_data, "name", None) or "",
+            })
+        except Exception as e:
+            logger.warning("[CASH_MOVEMENT] Could not open the drawer or print the slip: %s", e)
+        return True
+
+    def _add_cash_movements(self, closure_number, totals) -> None:
+        """Add the cash put in and taken out during the open closure to *totals*."""
+        open_closure = self._find_open_closure(closure_number)
+        if open_closure is None:
+            return
+        for movement in CashMovement.filter_by(fk_closure_id=open_closure.id, is_deleted=False):
+            prefix = "paid_in" if movement.movement_type == CashMovement.TYPE_IN else "paid_out"
+            totals[f"{prefix}_count"] += 1
+            totals[f"{prefix}_total"] += Decimal(str(movement.amount))
+
+    def _currency_code(self, currency_id) -> str:
+        """Return the ISO code of a currency from the product_data cache."""
+        for currency in (self.product_data or {}).get("Currency", []):
+            if currency.id == currency_id:
+                return getattr(currency, "sign", None) or getattr(currency, "currency_code", None) or "GBP"
+        return "GBP"
 
     @staticmethod
     def _find_open_closure(closure_number):

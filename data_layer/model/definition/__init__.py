@@ -3,6 +3,7 @@ from .product_variant import ProductVariant
 from .product_attribute import ProductAttribute
 from .cashier import Cashier
 from .city import City
+from .cash_movement import CashMovement
 from .closure import Closure
 from .closure_currency import ClosureCurrency
 from .closure_payment_type_summary import ClosurePaymentTypeSummary
@@ -107,6 +108,7 @@ __all__ = [
     'ProductAttribute',
     'Cashier',
     'City',
+    'CashMovement',
     'Closure',
     'ClosureCurrency',
     'ClosurePaymentTypeSummary',

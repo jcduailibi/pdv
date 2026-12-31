@@ -142,6 +142,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
             ensure_sample_coupon_welcome_demo,
             ensure_welcome10_demo_campaign_product,
         )
+        from data_layer.db_init_data.forms.closure import ensure_closure_cash_movement_buttons
         from data_layer.db_init_data.forms.customer import ensure_customer_loyalty_points_grid
         from data_layer.db_init_data.forms.sale import ensure_sale_form_coupon_button
         from data_layer.db_init_data.forms.setting_form import ensure_settings_hub_layout
@@ -166,6 +167,7 @@ class Application(CurrentStatus, CurrentData, EventHandler, IntegrationMixin):
                 ensure_settings_hub_layout(_session, _admin.id)
             if _patch_cashier:
                 ensure_campaign_management_forms(_session, _patch_cashier.id)
+                ensure_closure_cash_movement_buttons(_session, _patch_cashier.id)
         
         # Initialize KeyboardSettingsLoader for virtual keyboard settings
         from user_interface.control.virtual_keyboard.keyboard_settings_loader import KeyboardSettingsLoader

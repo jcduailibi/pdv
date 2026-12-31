@@ -114,9 +114,58 @@ def get_form_data(cashier_id: str) -> list[dict]:
     ]
 
 
+def _get_cash_movement_buttons(closure_form, cashier_id: str) -> list:
+    """Return the CASH IN and CASH OUT buttons of the CLOSURE form."""
+    return [
+        FormControl(
+            fk_form_id=closure_form.id,
+            name=event.value,
+            form_control_function1=event.value,
+            type_no=1,
+            type="BUTTON",
+            width=180,
+            height=99,
+            location_x=location_x,
+            location_y=630,
+            caption1=caption,
+            text_alignment="CENTER",
+            character_casing="UPPER",
+            font="Tahoma",
+            tool_tip=tool_tip,
+            font_auto_height=False,
+            font_size=14,
+            input_type="ALPHANUMERIC",
+            back_color=back_color,
+            fore_color="0xFFFFFF",
+            fk_cashier_create_id=cashier_id,
+            fk_cashier_update_id=cashier_id,
+        )
+        for event, location_x, caption, tool_tip, back_color in (
+            (EventName.CASH_IN, 498, "CASH IN", "Put cash into the drawer", "0x00695C"),
+            (EventName.CASH_OUT, 689, "CASH OUT", "Take cash out of the drawer", "0xD84315"),
+        )
+    ]
+
+
+def ensure_closure_cash_movement_buttons(session, cashier_id: str) -> None:
+    """Idempotent: add the CASH IN / CASH OUT buttons to databases created before them."""
+    from data_layer.model.definition.form import Form
+
+    closure_form = session.query(Form).filter(Form.name == FormName.CLOSURE.name).first()
+    if not closure_form:
+        return
+    existing = {
+        name for (name,) in session.query(FormControl.name).filter(FormControl.fk_form_id == closure_form.id)
+    }
+    session.add_all(
+        button for button in _get_cash_movement_buttons(closure_form, cashier_id) if button.name not in existing
+    )
+    session.commit()
+
+
 def get_closure_form_controls(closure_form, cashier_id: str) -> list:
     """Return FormControl instances for the CLOSURE form (#6)."""
-    return [
+    return _get_cash_movement_buttons(closure_form, cashier_id) + [
         # DataGrid showing previous closures (selectable for DETAIL / RECEIPTS)
         FormControl(
             fk_form_id=closure_form.id,

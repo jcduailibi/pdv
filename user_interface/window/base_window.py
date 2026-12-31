@@ -1379,6 +1379,8 @@ class BaseWindow(QMainWindow):
                 ["Total Discount",          _num(closure.total_discount_amount)],
                 ["Total Tip",               _num(closure.total_tip_amount)],
                 ["Opening Cash",            _num(closure.opening_cash_amount)],
+                ["Cash In",                 _num(closure.paid_in_total)],
+                ["Cash Out",                _num(closure.paid_out_total)],
                 # Hidden while the closure is open: the cashier counts without knowing it
                 ["Closing Cash",            _num(closure.closing_cash_amount) if closure.closure_end_time else "—"],
                 ["Expected Cash",           _num(closure.expected_cash_amount) if closure.closure_end_time else "—"],

@@ -34,7 +34,7 @@ from core.locale_format import canonical_number, decimal_separator
 class DiscountInputDialog(QDialog):
     """
     Modal dialog for entering a discount or markup value (percentage or fixed amount),
-    or the cash in the drawer when the day is opened and closed.
+    the cash in the drawer when the day is opened and closed, or cash put in / taken out.
 
     Uses an editable TextBox with an embedded numpad for touch entry. The window
     VirtualKeyboard is intentionally not attached so focus does not open the on-screen
@@ -47,6 +47,8 @@ class DiscountInputDialog(QDialog):
     MODE_MARKUP_AMOUNT = "MARKUP_AMOUNT"
     MODE_CASH_COUNT = "CASH_COUNT"
     MODE_OPENING_CASH = "OPENING_CASH"
+    MODE_CASH_IN = "CASH_IN"
+    MODE_CASH_OUT = "CASH_OUT"
     _DRAWER_MODES = (MODE_CASH_COUNT, MODE_OPENING_CASH)
 
     _W = 440
@@ -100,6 +102,12 @@ class DiscountInputDialog(QDialog):
         elif self.mode == self.MODE_OPENING_CASH:
             header.setStyleSheet("background-color: #00695C;")
             title_text = "OPENING CASH"
+        elif self.mode == self.MODE_CASH_IN:
+            header.setStyleSheet("background-color: #00695C;")
+            title_text = "CASH IN"
+        elif self.mode == self.MODE_CASH_OUT:
+            header.setStyleSheet("background-color: #D84315;")
+            title_text = "CASH OUT"
         else:
             header.setStyleSheet("background-color: #1565C0;")
             title_text = "MARKUP BY AMOUNT"
@@ -131,7 +139,7 @@ class DiscountInputDialog(QDialog):
         elif self.mode in self._DRAWER_MODES:
             range_text = "Enter 0 if the drawer is empty."
         else:
-            fmt = f"0.{'0' * self.decimal_places}"
+            fmt = f"{10 ** (-self.decimal_places):.{self.decimal_places}f}"
             max_fmt = f"{self.max_value:.{self.decimal_places}f}"
             range_text = f"Enter amount: {fmt} – {max_fmt}"
 
@@ -333,6 +341,17 @@ class DiscountInputDialog(QDialog):
             parent,
             DiscountInputDialog.MODE_OPENING_CASH,
             "Enter the cash in the drawer to start the day.",
+        )
+
+    @staticmethod
+    def show_cash_movement(parent, is_deposit: bool) -> float | None:
+        """Ask for the cash put into or taken out of the drawer; None if cancelled."""
+        if is_deposit:
+            return DiscountInputDialog._show_drawer_cash(
+                parent, DiscountInputDialog.MODE_CASH_IN, "Enter the cash you are putting into the drawer."
+            )
+        return DiscountInputDialog._show_drawer_cash(
+            parent, DiscountInputDialog.MODE_CASH_OUT, "Enter the cash you are taking out of the drawer."
         )
 
     @staticmethod

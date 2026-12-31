@@ -265,6 +265,32 @@ def format_receipt_text_for_log(document_data: Dict[str, Any]) -> str:
     return "\n".join(format_receipt_lines(document_data))
 
 
+def format_cash_movement_lines(movement_data: Dict[str, Any]) -> List[str]:
+    """
+    Build the slip of cash put into or taken out of the drawer, with a signature line.
+
+    Expected keys: ``is_deposit``, ``amount``, ``time``, ``closure_number``,
+    ``currency_code`` and ``cashier_name``.
+    """
+    W = RECEIPT_WIDTH
+    title = tr("CASH IN") if movement_data["is_deposit"] else tr("CASH OUT")
+    amount = _fmt_amount(movement_data["amount"], _currency_symbol(movement_data["currency_code"]))
+    return [
+        "=" * W,
+        f"{title:^{W}}",
+        "=" * W,
+        movement_data["time"].strftime("%d/%m/%Y %H:%M:%S"),
+        tr(f"Closure: #{movement_data['closure_number']:04d}"),
+        f"{tr('Cashier')}: {movement_data['cashier_name']}"[:W],
+        "-" * W,
+        _receipt_line(tr("AMOUNT"), amount, W),
+        "",
+        "",
+        "_" * W,
+        f"{tr('Signature'):^{W}}",
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Closure (end-of-day) receipt
 # ---------------------------------------------------------------------------

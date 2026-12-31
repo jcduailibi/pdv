@@ -39,6 +39,7 @@ from data_layer.model.definition.transaction_department_temp import TransactionD
 from data_layer.model.definition.transaction_discount import TransactionDiscount
 from data_layer.model.definition.transaction_discount_temp import TransactionDiscountTemp
 from data_layer.model.definition.transaction_discount_type import TransactionDiscountType
+from data_layer.model.definition.cash_movement import CashMovement
 from data_layer.model.definition.closure import Closure
 from data_layer.model.definition.closure_currency import ClosureCurrency
 from data_layer.model.definition.closure_payment_type_summary import ClosurePaymentTypeSummary

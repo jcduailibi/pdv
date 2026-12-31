@@ -42,7 +42,7 @@ class DataGrid(QTableWidget):
         "Total", "Payment", "Change", "Discount", "Surcharge", "Tip",
         "Total Amount", "Tax Amount", "Payment Total",
         "Gross Sales", "Net Sales", "Total Tax", "Total Discount", "Total Tip",
-        "Opening Cash", "Closing Cash", "Expected Cash", "Cash Difference",
+        "Opening Cash", "Cash In", "Cash Out", "Closing Cash", "Expected Cash", "Cash Difference",
     }
 
     def __init__(self, *args, **kwargs):

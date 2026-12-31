@@ -21,7 +21,9 @@ from __future__ import annotations
 from typing import Any, Dict
 
 from core.logger import get_logger
-from pos.peripherals.document_adapter import format_closure_lines, format_receipt_lines
+from pos.peripherals.document_adapter import (
+    format_cash_movement_lines, format_closure_lines, format_receipt_lines,
+)
 from pos.peripherals.opos_device import OposDevice
 
 logger = get_logger(__name__)
@@ -95,6 +97,13 @@ class POSPrinter(OposDevice):
         for line in closure_lines:
             logger.info("[POSPrinter] | %s", line)
         logger.info("[POSPrinter] print_closure_document end")
+
+    def print_cash_movement_document(self, movement_data: Dict[str, Any]) -> None:
+        """Format the slip of cash put in / taken out and log every line individually."""
+        logger.info("[POSPrinter] print_cash_movement_document begin (%s)", self.logical_name)
+        for line in format_cash_movement_lines(movement_data):
+            logger.info("[POSPrinter] | %s", line)
+        logger.info("[POSPrinter] print_cash_movement_document end")
 
 
 def get_default_pos_printer() -> POSPrinter:
