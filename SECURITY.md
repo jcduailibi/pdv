@@ -55,6 +55,7 @@ installation secure:
 ### Access Control
 
 - There is no default password: the first login as `admin` creates it. Do this right after installation.
+- After 5 wrong passwords in a row, new attempts are refused for 5 minutes.
 - Passwords are stored as salted scrypt hashes. A lost password cannot be recovered; another administrator sets a new one.
 - Use strong passwords for manager and administrator accounts.
 - Enable OS-level screen lock and auto-logout on POS terminals.

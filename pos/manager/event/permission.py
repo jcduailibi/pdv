@@ -88,8 +88,12 @@ class PermissionEvent:
             return True
 
         from data_layer.model import Cashier
+        from pos.service import password_lock_service
         from user_interface.form.password_dialog import PasswordDialog
 
+        cashier_id = self.cashier_data.id
+        if self._warn_if_locked("Not authorized", cashier_id, password_lock_service.AUTHORIZE):
+            return False
         password = PasswordDialog.ask_authorization(self._dialog_parent())
         if password is None:
             return False
@@ -100,10 +104,33 @@ class PermissionEvent:
                 logger.info(
                     "[PERMISSION] %s by '%s' authorized by '%s'", action, self.cashier_data.user_name, user.user_name
                 )
+                password_lock_service.clear(cashier_id, password_lock_service.AUTHORIZE)
                 return True
         logger.warning("[PERMISSION] %s by '%s': wrong authorization password", action, self.cashier_data.user_name)
-        self._warn_not_saved("Not authorized", "Wrong manager password.")
+        self._warn_wrong_password(
+            "Not authorized", "Wrong manager password.", cashier_id, password_lock_service.AUTHORIZE
+        )
         return False
+
+    def _warn_if_locked(self, title: str, cashier_id, purpose: str) -> bool:
+        """Tell the user when new passwords are not accepted for now."""
+        from pos.service import password_lock_service
+
+        minutes = password_lock_service.minutes_left(cashier_id, purpose)
+        if minutes:
+            self._warn_not_saved(title, f"Too many wrong passwords. Wait {minutes} min and try again.")
+        return minutes > 0
+
+    def _warn_wrong_password(self, title: str, message: str, cashier_id, purpose: str) -> None:
+        """Count a wrong password and tell the user how many attempts are left."""
+        from pos.service import password_lock_service
+
+        left = password_lock_service.register_failure(cashier_id, purpose)
+        if left:
+            self._warn_not_saved(title, f"{message}\nAttempts left: {left}")
+        else:
+            logger.warning("[PERMISSION] Too many wrong passwords (%s): locked", purpose)
+            self._warn_if_locked(title, cashier_id, purpose)
 
     def _dialog_parent(self):
         dialogs = getattr(self.interface, "active_dialogs", None)

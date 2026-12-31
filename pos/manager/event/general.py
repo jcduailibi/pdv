@@ -164,16 +164,23 @@ class GeneralEvent:
         too weak (such as those of old default users) must be replaced before going on.
         """
         from core.passwords import password_problem, verify_password
+        from pos.service import password_lock_service
         from user_interface.form.password_dialog import PasswordDialog
 
         if cashier.password:
             if not password.strip():
                 return False  # choosing a name in the list also triggers the login
-            if not verify_password(password, cashier.password):
-                logger.warning("[LOGIN] Wrong password for '%s'", cashier.user_name)
-                self._warn_not_saved("Login refused", "Wrong password.")
+            if self._warn_if_locked("Login refused", cashier.id, password_lock_service.LOGIN):
                 self._clear_password_textbox()
                 return False
+            if not verify_password(password, cashier.password):
+                logger.warning("[LOGIN] Wrong password for '%s'", cashier.user_name)
+                self._warn_wrong_password(
+                    "Login refused", "Wrong password.", cashier.id, password_lock_service.LOGIN
+                )
+                self._clear_password_textbox()
+                return False
+            password_lock_service.clear(cashier.id, password_lock_service.LOGIN)
             if not password_problem(password, cashier.user_name):
                 return True
         elif not cashier.is_administrator:
@@ -628,6 +635,9 @@ class GeneralEvent:
                         setattr(model_instance, field_name, old_value)
                     continue
                 logger.info("[SAVE_CHANGES] ✓ Saved %s field(s) to %s", len(changes), model_class_name)
+                if model_class_name == "Cashier" and "password" in changes:
+                    from pos.service import password_lock_service
+                    password_lock_service.clear(model_instance.id, password_lock_service.LOGIN)
                 self._update_model_cache(model_class_name, model_instance)
 
             if all_saved:

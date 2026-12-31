@@ -602,6 +602,8 @@ PATTERNS = {
     "Version {}": "Versão {0}",
     "Loading {}...": "Carregando {0}...",
     "Selected item: {}": "Item selecionado: {0}",
+    "Attempts left: {}": "Tentativas restantes: {0}",
+    "Too many wrong passwords. Wait {} min and try again.": "Muitas senhas erradas. Espere {0} min e tente de novo.",
     "Enter amount: {} – {}": "Informe o valor: {0:n} – {1:n}",
     "Amount must be between {} and {}.": "O valor deve ficar entre {0:n} e {1:n}.",
     "No transactions found for closure number {}. Closure cannot be performed.": "Não há vendas no fechamento nº {0}. O fechamento não pode ser feito.",

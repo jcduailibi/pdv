@@ -4,6 +4,7 @@ from .product_attribute import ProductAttribute
 from .cashier import Cashier
 from .city import City
 from .cash_movement import CashMovement
+from .password_lock import PasswordLock
 from .closure import Closure
 from .closure_currency import ClosureCurrency
 from .closure_payment_type_summary import ClosurePaymentTypeSummary
@@ -109,6 +110,7 @@ __all__ = [
     'Cashier',
     'City',
     'CashMovement',
+    'PasswordLock',
     'Closure',
     'ClosureCurrency',
     'ClosurePaymentTypeSummary',
