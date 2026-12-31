@@ -482,6 +482,10 @@ TEXTS = {
     "Could not apply points redemption.": "Não foi possível usar os pontos.",
     "Document already fully paid": "Esta venda já está toda paga",
     # Cash count at the closure
+    "OPENING CASH": "CAIXA INICIAL",
+    "Enter the cash in the drawer to start the day.": "Informe o dinheiro na gaveta para começar o dia.",
+    "Is this amount correct?": "O valor está certo?",
+    "The opening cash was not saved": "O caixa inicial não foi salvo",
     "CASH COUNT": "CONTAGEM DO CAIXA",
     "Count the cash in the drawer and enter the total.": "Conte o dinheiro da gaveta e informe o total.",
     "Enter 0 if the drawer is empty.": "Informe 0 se a gaveta estiver vazia.",
@@ -559,6 +563,7 @@ PATTERNS = {
     "To:   {}": "Até: {0}",
     "Deposits ({}):": "Entradas ({0}):",
     "Withdrawals ({}):": "Retiradas ({0}):",
+    "Opening cash: {}": "Caixa inicial: {0:n}",
     "Cash over: {}": "Sobra no caixa: {0:n}",
     "Cash short: {}": "Falta no caixa: {0:n}",
     "Counted: {}": "Contado: {0:n}",

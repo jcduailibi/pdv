@@ -513,6 +513,50 @@ class ClosureEvent:
 
         return totals
 
+    def _ask_opening_cash(self) -> None:
+        """
+        Ask for the opening cash of the day when the cashier enters the SALE form.
+
+        It is asked once per closure and only while the closure has no sale. If the
+        cashier cancels, the sale screen stays usable and the question comes back the
+        next time the form is opened.
+        """
+        from user_interface.form.discount_input_dialog import DiscountInputDialog
+        from user_interface.form.message_form import MessageForm
+
+        closure = (self.closure or {}).get("closure")
+        if closure is None or closure.closure_end_time or closure.total_document_count or closure.opening_cash_amount:
+            return
+        if getattr(self, "_opening_cash_closure_id", None) == closure.id:
+            return
+
+        while True:
+            entered = DiscountInputDialog.show_opening_cash(self.interface.window)
+            if entered is None:
+                return
+            answer = MessageForm.show_question(
+                self.interface.window, f"Opening cash: {entered:.2f}", "Is this amount correct?"
+            )
+            if answer == "YES":
+                break
+
+        amount = Decimal(str(entered)).quantize(Decimal("0.01"))
+        names = ("opening_cash_amount", "expected_cash_amount", "closing_cash_amount")
+        try:
+            for name in names:
+                setattr(closure, name, amount)
+            closure.save()
+            self._opening_cash_closure_id = closure.id
+            logger.info("[CLOSURE] Opening cash set for closure %s", closure.closure_number)
+        except Exception as e:
+            logger.error("[CLOSURE] Could not save the opening cash: %s", e)
+            for name in names:
+                setattr(closure, name, Decimal("0"))
+            self._warn_not_saved(
+                "The opening cash was not saved",
+                "Check the data and try again. If it happens again, see the log file.",
+            )
+
     @staticmethod
     def _find_open_closure(closure_number):
         """Return the open Closure record created at startup for this number, or None."""

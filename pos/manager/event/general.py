@@ -310,6 +310,9 @@ class GeneralEvent:
             
             self.interface.redraw(form_name=FormName.SALE.name)
 
+        if self.current_form_type == FormName.SALE:
+            self._ask_opening_cash()
+
     def _login_extended_event(self):
         """
         Handle extended login with additional authentication features.
@@ -1013,6 +1016,7 @@ class GeneralEvent:
             
             # Redraw the form (Interface.draw schedules _update_sale_screen_controls for SALE)
             self.interface.redraw(form_name=FormName.SALE.name)
+            self._ask_opening_cash()
 
             return True
         else:
