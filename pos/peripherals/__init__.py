@@ -1,7 +1,8 @@
 """
 SaleFlex.PyPOS - Point-of-sale peripherals (OPOS-style device layer).
 
-Hardware integration is stubbed: commands are logged until drivers are added.
+The receipt printer and its cash drawer have an ESC/POS driver (see escpos); the other
+devices are stubbed: commands are logged until drivers are added.
 """
 
 from pos.peripherals.cash_drawer import CashDrawer, get_default_cash_drawer

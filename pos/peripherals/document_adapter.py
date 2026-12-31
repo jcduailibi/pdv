@@ -291,6 +291,21 @@ def format_cash_movement_lines(movement_data: Dict[str, Any]) -> List[str]:
     ]
 
 
+def format_test_lines() -> List[str]:
+    """Build the test page: a full-width ruler, accents and an amount."""
+    W = CLOSURE_WIDTH
+    return [
+        "=" * W,
+        f"{tr('PRINTER TEST'):^{W}}",
+        "=" * W,
+        datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+        ("1234567890" * 5)[:W],
+        "ÁÀÂÃÇÉÊÍÓÔÕÚ áàâãçéêíóôõú º ª",
+        _receipt_line(tr("AMOUNT"), _fmt_amount(Decimal("1234.56"), _currency_symbol("BRL")), W),
+        "=" * W,
+    ]
+
+
 # ---------------------------------------------------------------------------
 # Closure (end-of-day) receipt
 # ---------------------------------------------------------------------------

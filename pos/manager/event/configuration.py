@@ -57,6 +57,33 @@ class ConfigurationEvent:
         logger.debug("Set display brightness - functionality to be implemented")
         return False
     
+    def _test_printer_event(self) -> bool:
+        """Print a test page with the printer typed on the POS settings screen, saved or not."""
+        from pos.peripherals import get_default_pos_printer
+        from pos.peripherals.escpos import PrinterConfigError
+        from user_interface.form.message_form import MessageForm
+
+        if not self.login_succeed:
+            self._logout_event()
+            return False
+        window = self.interface.window
+        values = window.get_panel_textbox_values("POS_SETTINGS") or {}
+        try:
+            get_default_pos_printer().print_test_page(
+                values.get("receipt_printer_type", ""), values.get("receipt_printer_port", "")
+            )
+        except PrinterConfigError as e:
+            MessageForm.show_error(window, "The test was not printed", str(e))
+            return False
+        except OSError as e:
+            logger.error("[TEST_PRINTER] %s", e)
+            MessageForm.show_error(
+                window, "The test was not printed", "Check that the printer is on, connected and has paper."
+            )
+            return False
+        MessageForm.show_info(window, "Test sent to the printer", "If the page came out right, tap SAVE.")
+        return True
+
     def _set_printer_intensity_event(self):
         """
         Handle thermal printer intensity configuration.

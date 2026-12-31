@@ -125,6 +125,7 @@ class EventName(enum.Enum):
     PAYMENT_DETAIL = "PAYMENT_DETAIL"               # Payment details
     CANCEL_DOCUMENT = "CANCEL_DOCUMENT"             # Cancel document
     CLOSURE = "CLOSURE"                             # Cash register closure
+    TEST_PRINTER = "TEST_PRINTER"                   # Print a test page on the receipt printer
     CASH_IN = "CASH_IN"                             # Put cash into the drawer without a sale
     CASH_OUT = "CASH_OUT"                           # Take cash out of the drawer without a sale
     CLOSURE_DETAIL_FORM = "CLOSURE_DETAIL_FORM"     # Open closure detail form for selected closure

@@ -627,6 +627,44 @@ def ensure_settings_hub_layout(session, cashier_id: str) -> None:
     session.commit()
 
 
+def ensure_test_printer_button(session, cashier_id: str) -> None:
+    """Idempotent: add the TEST PRINTER button to the POS settings form (new and old databases)."""
+    from data_layer.model.definition.form import Form
+
+    pos_form = session.query(Form).filter(Form.name == FormName.POS_SETTINGS.name).first()
+    if not pos_form:
+        return
+    exists = session.query(FormControl.id).filter(
+        FormControl.fk_form_id == pos_form.id, FormControl.name == EventName.TEST_PRINTER.value
+    ).first()
+    if exists:
+        return
+    session.add(FormControl(
+        fk_form_id=pos_form.id,
+        name=EventName.TEST_PRINTER.value,
+        form_control_function1=EventName.TEST_PRINTER.value,
+        type_no=1,
+        type="BUTTON",
+        width=340,
+        height=99,
+        location_x=12,
+        location_y=630,
+        caption1="TEST PRINTER",
+        text_alignment="CENTER",
+        character_casing="UPPER",
+        font="Tahoma",
+        tool_tip="Print a test page on the receipt printer",
+        font_auto_height=False,
+        font_size=14,
+        input_type="ALPHANUMERIC",
+        back_color="0x5D4037",
+        fore_color="0xFFFFFF",
+        fk_cashier_create_id=cashier_id,
+        fk_cashier_update_id=cashier_id,
+    ))
+    session.commit()
+
+
 def ensure_setting_form_tabs(session, cashier_id: str) -> None:
     """Backward-compatible name: delegate to settings hub migration."""
     ensure_settings_hub_layout(session, cashier_id)

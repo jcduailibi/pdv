@@ -1,5 +1,5 @@
 """
-SaleFlex.PyPOS - Cash drawer peripheral (OPOS-style, log-only stub).
+SaleFlex.PyPOS - Cash drawer peripheral (opened through the receipt printer).
 Copyright (C) 2025-2026 Mousavi.Tech
 
 This program is free software: you can redistribute it and/or modify
@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from core.logger import get_logger
 from pos.peripherals.opos_device import OposDevice
+from pos.peripherals.pos_printer import get_default_pos_printer
 
 logger = get_logger(__name__)
 
@@ -27,11 +28,12 @@ _default_drawer: "CashDrawer | None" = None
 
 
 class CashDrawer(OposDevice):
-    """Kick-out drawer command; currently logs only."""
+    """Kick-out drawer plugged into the receipt printer; without a printer it only logs."""
 
     def open_drawer(self, reason: str = "") -> None:
         msg = reason.strip() or "unspecified"
         logger.info("[CashDrawer] open_drawer (%s) logical_name=%s", msg, self.logical_name)
+        get_default_pos_printer().kick_drawer()
 
 
 def get_default_cash_drawer() -> CashDrawer:
